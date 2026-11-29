@@ -5,9 +5,9 @@ Agents are trained on three environments with twelve curriculum strategies and c
 
 | Environment | Agents | Curriculum parameter (easy → target) |
 |---|---|---|
-| CartPole-v1 | `dqn`, `q-learning` | pole half-length 1.0 → 0.5 |
-| MountainCar-v0 | `dqn`, `ppo`, `q-learning` | gravity 0.00025 → 0.0025 |
-| ALE/Boxing-v5 | `dqn`, `ppo` | frameskip 1 → 4 |
+| CartPole (`CartPole-v1`) | `dqn`, `q-learning` | pole half-length 1.0 → 0.5 |
+| MountainCar (`MountainCar-v0`) | `dqn`, `ppo`, `q-learning` | gravity 0.00025 → 0.0025 |
+| Boxing (`ALE/Boxing-v5`) | `dqn`, `ppo` | frameskip 1 → 4 |
 
 Curricula: `baseline` (no curriculum), `one-pass`, `root-p`, `hard`, `linear`, `logarithmic`, `logistic`, `mixture`,
 `polynomial`, `anti-curriculum` (target → easy), `transfer-learning`, `teacher-learning`.
