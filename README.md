@@ -1,4 +1,4 @@
-# aclarel: curriculum learning for reinforcement learning
+# acrl: curriculum learning for reinforcement learning
 
 Does training a reinforcement-learning agent on easier versions of a task first help it learn the real task? This Master's
 thesis project compares **12 curriculum strategies** across **3 environments** and **3 agent families** (DQN, PPO, tabular
