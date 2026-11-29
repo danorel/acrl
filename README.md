@@ -1,18 +1,145 @@
 # aclarel
 
-aclarel is a Master's thesis project for dealing with analysis of Curriculum Learning methods in Reinforcement Learning.
+aclarel is a Master's thesis project that analyses Curriculum Learning (CL) methods in Reinforcement Learning (RL).
+Agents are trained on three environments with twelve curriculum strategies and compared on the same target task.
 
-## Installation & Contributing
+| Environment | Agents | Curriculum parameter (easy → target) |
+|---|---|---|
+| CartPole-v1 | `dqn`, `q-learning` | pole half-length 1.0 → 0.5 |
+| MountainCar-v0 | `dqn`, `ppo`, `q-learning` | gravity 0.00025 → 0.0025 |
+| ALE/Boxing-v5 | `dqn`, `ppo` | frameskip 1 → 4 |
 
-Use the [DEVELOPER.md](./DEVELOPER.md) guide to run or contribute to the project.
+Curricula: `baseline` (no curriculum), `one-pass`, `root-p`, `hard`, `linear`, `logarithmic`, `logistic`, `mixture`,
+`polynomial`, `anti-curriculum` (target → easy), `transfer-learning`, `teacher-learning`.
+Every curriculum ends on the target task, and agents are always evaluated on the target task (the env default).
 
-## Usage
+## Setup
 
-### CartPole
+Python 3.11 with [uv](https://docs.astral.sh/uv/):
 
-```python
-python environments/cart_pole/runner.py -a dqn -c baseline
+```shell
+uv venv --python 3.11 .venv
+source .venv/bin/activate
+uv pip install -r requirements.txt
+python -m pytest            # ~10 s, checks agents, curricula, metrics and configs
 ```
+
+Run every command below from the repository root. They use `python -m ...`, so the `environments` package is importable.
+
+## Training a single agent
+
+Each environment has a runner for one agent × curriculum × seed:
+
+```shell
+python -m environments.cart_pole.runner         -a dqn -c linear -s 0
+python -m environments.mountain_car.runner      -a ppo -c teacher-learning -s 0
+python -m environments.atari_games.boxing.runner -a dqn -c baseline -s 0
+```
+
+| Flag | Meaning |
+|---|---|
+| `-a` | agent (see the table above) |
+| `-c` | curriculum |
+| `-s` | random seed (default 0) |
+| `-e` | override total training episodes, e.g. `-e 50` for a quick run |
+| `-i` | override episodes between evaluations |
+| `-r` | render evaluation episodes in a game window |
+| `-p` | continue from a saved checkpoint in `agents/` |
+
+### Watching progress
+
+The runner already prints a progress bar and an evaluation summary (difficulty, stability, AAR, SES, mean reward)
+every `print_interval` evaluations. Two more ways to watch an agent:
+
+- **Game window:** add `-r` to watch the evaluation episodes, e.g.
+  `python -m environments.cart_pole.runner -a dqn -c linear -e 100 -r`.
+- **Live learning curves:** start TensorBoard in a second terminal and open http://localhost:6006:
+
+  ```shell
+  tensorboard --logdir runs/cart_pole              # or runs/mountain_car, runs/atari_games/boxing
+  ```
+
+## Running experiment sweeps (datasets for the notebooks)
+
+A sweep runs every agent × curriculum × seed listed in a YAML config, in parallel, and writes the datasets the
+notebooks read:
+
+```shell
+python -m scripts.run_experiments config/cart_pole.yaml       # ~30-40 min
+python -m scripts.run_experiments config/mountain_car.yaml    # ~1-1.5 h
+python -m scripts.run_experiments config/boxing.yaml          # several hours, see the note in the config
+```
+
+Times are rough estimates for an M-series Mac, based on measured throughput.
+
+Check the pipeline first with the smoke configs (about a minute each, results not meaningful):
+
+```shell
+python -m scripts.run_experiments config/smoke/cart_pole.yaml --overwrite
+```
+
+Run part of a sweep, e.g. to split Boxing over several sessions:
+
+```shell
+python -m scripts.run_experiments config/boxing.yaml --agents dqn --curricula baseline linear --seeds 0
+```
+
+An interrupted sweep resumes where it stopped: re-run the same command. If you change a config, the runner refuses
+to mix the new results with existing ones. Re-run with `--overwrite` to replace them.
+
+### Watching a sweep
+
+The `ui` section of the config (or the matching CLI flag) controls what you see:
+
+```yaml
+ui:
+  progress: true      # one live line per running run: evaluation k/N, reward, curriculum difficulty
+  tensorboard: false  # start TensorBoard on http://localhost:6006 with live curves   (CLI: --tensorboard)
+  render: false       # game window + per-evaluation prints; runs one at a time      (CLI: --render)
+```
+
+For example, watch one configuration play: `python -m scripts.run_experiments config/cart_pole.yaml --agents dqn --curricula linear --seeds 0 --render`.
+Full training output of each run is in `logs/<env>/<agent>/<curriculum>__seed<k>.log`, which you can follow with `tail -f`.
+
+### Config format
+
+```yaml
+env: cart_pole            # cart_pole | mountain_car | boxing
+seeds: [0, 1, 2]
+jobs: 5                   # parallel processes
+curricula: all            # or a list, e.g. [baseline, linear]
+agents:                   # agent -> hyperparameter overrides (any key of the agent's DEFAULT_HYPERPARAMETERS)
+  dqn:
+    total_episodes: 500
+    evaluation_interval: 10   # episodes between evaluations; also the number of evaluation episodes
+```
+
+Unknown keys fail before any run starts.
+
+## Outputs
+
+| Path | Content | In git |
+|---|---|---|
+| `datasets/<env>/<agent>.csv` | merged results: one row per agent × curriculum × seed × evaluation | yes |
+| `datasets/<env>/runs/` | per-run CSV + exact hyperparameters (used for resuming) | yes |
+| `datasets/<env>/config.yaml` | the config that produced the datasets | yes |
+| `logs/` | per-run training output | no |
+| `runs/` | TensorBoard logs | no |
+| `figures/` | per-run metric plots | no |
+| `agents/` | model checkpoints | no |
+
+Dataset columns: `agent_name`, `curriculum_name`, `seed`, `evaluation`, `steps` (cumulative env steps),
+`difficulty` (curriculum parameter during that block), `mean_reward`, `std_reward`, `total_reward`, `success_rate`
+(evaluation on the target task), `learning_stability`, `aar`, `ses` (training metrics).
+
+## Analysis
+
+`notebooks/CartPole.ipynb`, `notebooks/MountainCar.ipynb` and `notebooks/Boxing.ipynb` load the datasets and compare
+all curricula against the baseline.
+
+## Contributing
+
+See [DEVELOPER.md](./DEVELOPER.md) for pre-commit setup.
 
 ## License
 
