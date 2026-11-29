@@ -78,8 +78,9 @@ def plot_learning_curves(curves, agent_name, interval, title, threshold=None, re
         _band(ax, (base["evaluation"] + 1) * interval, base["mean"], base["ci"], BASELINE, "baseline", 0.18, reward_range)
         _band(ax, (run["evaluation"] + 1) * interval, run["mean"], run["ci"], ACCENT, curriculum, 0.22, reward_range)
         ax.set_title(curriculum, loc="left")
-    axes[0].legend(handles=[plt.Line2D([], [], color=ACCENT, label="curriculum (panel title)"),
-                            plt.Line2D([], [], color=BASELINE, label="baseline")], loc="upper left", fontsize=8)
+    # Outside the panels, so it never covers data or the threshold label.
+    fig.legend(handles=[plt.Line2D([], [], color=ACCENT, label="curriculum (panel title)"),
+                        plt.Line2D([], [], color=BASELINE, label="baseline")], loc="upper right", ncols=2, fontsize=9)
     fig.supxlabel("Training episodes", color=TEXT_SECONDARY)
     fig.supylabel("Evaluation return (target task)", color=TEXT_SECONDARY)
     fig.suptitle(f"{title}: learning curves, each curriculum vs baseline (shaded: 95% CI over seeds)", x=0.01, ha="left")

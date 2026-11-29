@@ -125,7 +125,22 @@ Reproducibility notes:
 - `datasets/<env>/runs/*.json` record the exact hyperparameters of every run, and `datasets/<env>/config.yaml` the sweep that
   produced the merged CSVs.
 
-## 5. Troubleshooting
+## 5. Notebooks in VS Code / Jupyter
+
+The `.venv` is registered as a Jupyter kernel named **aclarel (.venv)**, and the notebooks select it by default:
+
+```shell
+python -m ipykernel install --user --name aclarel --display-name "aclarel (.venv)"   # once per machine
+```
+
+In VS Code, open a notebook, click **Select Kernel** (top right), choose **Jupyter Kernel...**, then
+**aclarel (.venv)**. Or choose **Python Environments...**, then `.venv/bin/python`. `.vscode/settings.json` points the
+workspace interpreter at `.venv` and starts notebooks in the repository root. The notebooks' first cell also changes to
+the root, so `datasets/` and `analysis` resolve either way. After `uv pip install` changes, restart the kernel.
+
+Remove the kernel with `jupyter kernelspec uninstall aclarel`.
+
+## 6. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -134,4 +149,5 @@ Reproducibility notes:
 | `ModuleNotFoundError: No module named 'environments'` | run from the repository root with `python -m ...` |
 | `... was produced with different hyperparameters` | you changed the config; use `--overwrite` or a new datasets location |
 | `datasets in the old format` in a notebook | regenerate with `python -m scripts.run_experiments config/<env>.yaml` |
+| Kernel `aclarel (.venv)` not listed in VS Code | run the `ipykernel install` command above, then reload the window |
 | Game window does not open with `--render` | rendering needs a desktop session; it runs one configuration at a time in the foreground |
