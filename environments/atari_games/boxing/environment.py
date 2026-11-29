@@ -30,7 +30,7 @@ def evaluate_agent(env, agent: rl_methods.Agent, use_render: bool = False):
         while not done and not truncated:
             if use_render:
                 env.render()
-            action, _ = agent.act(state)
+            action, _ = agent.act(state, greedily=True)
             state, reward, done, truncated, _ = env.step(action)
             reward_per_episode += reward
             step_count += 1
