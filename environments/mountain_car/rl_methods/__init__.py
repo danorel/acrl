@@ -5,8 +5,8 @@ import matplotlib.pyplot as plt
 from torch.utils.tensorboard import SummaryWriter
 
 ROOT_DIR = pathlib.Path().cwd()
-AGENT_DIR = ROOT_DIR / 'agents' / 'cart_pole'
-MEASUREMENTS_DIR = ROOT_DIR / 'measurements' / 'cart_pole'
+AGENT_DIR = ROOT_DIR / 'agents' / 'mountain_car'
+MEASUREMENTS_DIR = ROOT_DIR / 'measurements' / 'mountain_car'
 
 class Agent(abc.ABC):
     def __init__(self, agent_name, curriculum_name) -> None:
