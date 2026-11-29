@@ -8,13 +8,14 @@ from environments.cart_pole.rl_methods import Agent
 from environments.cart_pole.rl_methods.q_learning import QLearningAgent
 from environments.cart_pole.rl_methods.dqn import DQNAgent
 
+AGENTS = {
+    'dqn': DQNAgent,
+    'q-learning': QLearningAgent
+}
+
 def get_agent(agent_name, curriculum_name, pretrained: bool = False, hyperparameters: dict = None):
     """Factory function to create agent based on the agent_name."""
-    agents = {
-        'dqn': DQNAgent,
-        'q-learning': QLearningAgent
-    }
-    return agents[agent_name](curriculum_name, pretrained, hyperparameters)
+    return AGENTS[agent_name](curriculum_name, pretrained, hyperparameters)
 
 def get_curriculum(agent: Agent, easy_length=1.0, target_length=0.5):
     """Curricula start at the easy setting and end at the target task that agents are evaluated on (env default)."""

@@ -8,13 +8,14 @@ from environments.atari_games.boxing.rl_methods import Agent
 from environments.atari_games.boxing.rl_methods.dqn import DQNAgent
 from environments.atari_games.boxing.rl_methods.ppo import PPOAgent
 
+AGENTS = {
+    'dqn': DQNAgent,
+    'ppo': PPOAgent,
+}
+
 def get_agent(agent_name, curriculum_name, pretrained: bool = False, hyperparameters: dict = None):
     """Factory function to create agent based on the agent_name."""
-    agents = {
-        'dqn': DQNAgent,
-        'ppo': PPOAgent,
-    }
-    return agents[agent_name](curriculum_name, pretrained, hyperparameters)
+    return AGENTS[agent_name](curriculum_name, pretrained, hyperparameters)
 
 def get_curriculum(agent: Agent, easy_frame_skip=1, target_frame_skip=4):
     """Curricula start at the easy setting and end at the target task that agents are evaluated on (env default)."""

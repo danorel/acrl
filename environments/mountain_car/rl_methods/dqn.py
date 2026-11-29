@@ -39,25 +39,27 @@ class DQNNetwork(nn.Module):
         return x
 
 class DQNAgent(mountain_car_rl.Agent):
+    DEFAULT_HYPERPARAMETERS = {
+        "total_episodes": 500,
+        "alpha": 0.0001,
+        "gamma": 0.99,
+        "replay_buffer_size": 10000,
+        "batch_size": 128,
+        "initial_epsilon": 1.0,
+        "minimum_epsilon": 0.01,
+        "epsilon_decay": 0.9999,
+        "update_interval": 250,
+        "print_interval": 10,
+        "evaluation_interval": 5,
+        "train_interval": 5,
+        "log_interval": 1
+    }
+
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        self.hyperparameters = {
-            "total_episodes": 500,
-            "alpha": 0.0001,
-            "gamma": 0.99,
-            "replay_buffer_size": 10000,
-            "batch_size": 128,
-            "initial_epsilon": 1.0,
-            "minimum_epsilon": 0.01,
-            "epsilon_decay": 0.9999,
-            "update_interval": 250,
-            "print_interval": 10,
-            "evaluation_interval": 5,
-            "train_interval": 5,
-            "log_interval": 1
-        }
+        self.hyperparameters = dict(self.DEFAULT_HYPERPARAMETERS)
         self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"
         self.current_model = DQNNetwork(mountain_car_env.env.observation_space.shape[0], mountain_car_env.env.action_space.n).to(self.device)

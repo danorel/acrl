@@ -22,20 +22,22 @@ def get_discrete_state(state):
     return tuple(state_index)
 
 class QLearningAgent(cart_pole_rl.Agent):
+    DEFAULT_HYPERPARAMETERS = {
+        "total_episodes": 50000,
+        "alpha": 0.1,
+        "gamma": 0.95,
+        "initial_epsilon": 1.0,
+        "minimum_epsilon": 0.005,
+        "epsilon_decay": 0.99995,
+        "print_interval": 250,
+        "evaluation_interval": 10,
+        "train_interval": 10,
+        'log_interval': 1,
+    }
+
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
-        self.hyperparameters = {
-            "total_episodes": 50000,
-            "alpha": 0.1,
-            "gamma": 0.95,
-            "initial_epsilon": 1.0,
-            "minimum_epsilon": 0.005,
-            "epsilon_decay": 0.99995,
-            "print_interval": 250,
-            "evaluation_interval": 10,
-            "train_interval": 10,
-            'log_interval': 1,
-        }
+        self.hyperparameters = dict(self.DEFAULT_HYPERPARAMETERS)
         self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"
         if use_pretrained:

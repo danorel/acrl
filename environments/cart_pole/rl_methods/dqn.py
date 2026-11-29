@@ -39,25 +39,27 @@ class DQNNetwork(nn.Module):
         return x
 
 class DQNAgent(cart_pole_rl.Agent):
+    DEFAULT_HYPERPARAMETERS = {
+        "total_episodes": 5000,
+        "alpha": 0.0015,
+        "gamma": 0.99,
+        "replay_buffer_size": 50000,
+        "batch_size": 128,
+        "initial_epsilon": 1.0,
+        "minimum_epsilon": 0.01,
+        "epsilon_decay": 0.995,
+        "print_interval": 10,
+        "evaluation_interval": 50,
+        'train_interval': 10,
+        "update_interval": 500,
+        'log_interval': 1,
+    }
+
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        self.hyperparameters = {
-            "total_episodes": 5000,
-            "alpha": 0.0015,
-            "gamma": 0.99,
-            "replay_buffer_size": 50000,
-            "batch_size": 128,
-            "initial_epsilon": 1.0,
-            "minimum_epsilon": 0.01,
-            "epsilon_decay": 0.995,
-            "print_interval": 10,
-            "evaluation_interval": 50,
-            'train_interval': 10,
-            "update_interval": 500,
-            'log_interval': 1,
-        }
+        self.hyperparameters = dict(self.DEFAULT_HYPERPARAMETERS)
         self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"
         self.current_model = DQNNetwork(cart_pole_env.env.observation_space.shape[0], cart_pole_env.env.action_space.n).to(self.device)

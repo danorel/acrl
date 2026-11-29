@@ -82,27 +82,29 @@ class PPONetwork(nn.Module):
         return logits, values
 
 class PPOAgent(boxing_rl.Agent):
+    # Defaults follow CleanRL's PPO for Atari (Huang et al., 2022).
+    DEFAULT_HYPERPARAMETERS = {
+        "total_episodes": 50,
+        "alpha": 0.00025,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip_epsilon": 0.1,
+        "rollout_length": 1024,
+        "update_epochs": 4,
+        "minibatch_size": 256,
+        "entropy_coef": 0.01,
+        "value_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "print_interval": 1,
+        "evaluation_interval": 5,
+        'log_interval': 1,
+    }
+
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        # Defaults follow CleanRL's PPO for Atari (Huang et al., 2022).
-        self.hyperparameters = {
-            "total_episodes": 50,
-            "alpha": 0.00025,
-            "gamma": 0.99,
-            "gae_lambda": 0.95,
-            "clip_epsilon": 0.1,
-            "rollout_length": 1024,
-            "update_epochs": 4,
-            "minibatch_size": 256,
-            "entropy_coef": 0.01,
-            "value_coef": 0.5,
-            "max_grad_norm": 0.5,
-            "print_interval": 1,
-            "evaluation_interval": 5,
-            'log_interval': 1,
-        }
+        self.hyperparameters = dict(self.DEFAULT_HYPERPARAMETERS)
         self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"
         self.model = PPONetwork(boxing_env.env.action_space.n).to(self.device)
