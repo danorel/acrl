@@ -1,0 +1,27 @@
+# Boxing sweep: every curriculum x seed for DQN and PPO.
+# Run: python -m scripts.run_experiments config/boxing.yaml
+#
+# Boxing runs at ~150 env steps/s (CNN on Apple MPS) and one episode is ~1.8k steps at frameskip 4
+# (~7k at frameskip 1), so even this small budget takes ~10-20 min per run:
+# 2 agents x 12 curricula x 1 seed = 24 runs, roughly 2-4 h with 2 jobs. Use --curricula / --agents to split it.
+# One seed keeps the sweep within an afternoon; it gives no confidence intervals, so differences are anecdotal.
+#
+# Caveat: Atari agents usually need millions of steps. At this budget agents improve only a little over
+# random play, so treat Boxing results as a pipeline check rather than evidence for or against a curriculum.
+env: boxing
+seeds: [0]
+jobs: 2
+ui:
+  progress: true      # live line per running run: evaluation k/N, reward, curriculum difficulty
+  tensorboard: false  # true: start TensorBoard (http://localhost:6006) with live learning curves
+  render: false       # true: watch the agent in a game window every render_every of training (runs one at a time)
+  render_every: 0.1   # fraction of training between watched episodes
+  render_fps: 60      # playback speed (0 = max); Up/Down change it live
+curricula: all
+agents:
+  dqn:
+    total_episodes: 30
+    evaluation_interval: 5
+  ppo:
+    total_episodes: 30
+    evaluation_interval: 5

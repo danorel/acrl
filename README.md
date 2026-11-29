@@ -4,6 +4,13 @@ Does training a reinforcement-learning agent on easier versions of a task first 
 thesis project compares **12 curriculum strategies** across **3 environments** and **3 agent families** (DQN, PPO, tabular
 Q-learning), with several seeds per configuration and 95% confidence intervals against a no-curriculum baseline.
 
+## Status
+
+**Finished (November 2026).** CartPole and MountainCar ran in full: all 12 curricula, 3 seeds each. Boxing ran for 3
+curricula with 1 seed and was stopped on purpose, because a laptop budget is far too small for Atari (see
+[Results](#boxing)). The project is no longer under active development. Open questions are listed in
+[Future directions](#future-directions).
+
 ## At a glance
 
 | Environment | Agents | Curriculum parameter (easy → target) |
@@ -52,7 +59,8 @@ all. What decided it was one question: **does the easy version of the task need 
 - **MountainCar: no.** Under weak gravity the car reaches the flag by just driving right. Under real gravity it has to
   rock back and forth to build momentum. Curricula badly hurt PPO, which never recovered from the easy tasks,
   and helped Q-learning only a little.
-- **Boxing:** the budget is too small to say anything (see below).
+- **Boxing:** the budget was far too small. Both agents ended up worse than random play, with or without a
+  curriculum.
 
 With 3 seeds most differences are not statistically significant, so read the speed-ups below as likely, not proven.
 
@@ -102,17 +110,20 @@ keeps taking random exploratory actions, which is the likely reason it recovers 
 
 ### Boxing
 
-**Setup.** DQN and PPO for 30 episodes, 1 seed. The curriculum raises frameskip from 1 to 4, the target task.
+**Setup.** DQN and PPO for 30 episodes, 1 seed. Only three curricula ran (baseline, one-pass and root-p) before the sweep
+was stopped on purpose. The curriculum raises frameskip from 1 to 4, the target task.
 
-**Main result.** Pending: the sweep is still running.
+**Main result.** Neither agent learned Boxing at this budget, with or without a curriculum. Both ended far below random
+play, which scores about 0.
 
 | Agent | Final return vs baseline | Learning speed vs baseline |
 |---|---|---|
-| DQN | Pending | Pending |
-| PPO | Pending | Pending |
+| DQN | No difference: about −43 to −49 with all three | No learning: from about −9 at the start to about −41 at the end |
+| PPO | No difference: about −70 to −100 | No learning: ends at −88 to −100, losing almost every exchange |
 
-**Why.** Atari agents usually need millions of steps. At this budget, expect a check that the pipeline works, not
-evidence about curricula.
+**Why.** Each run saw 60,000 to 140,000 environment steps. Atari agents usually train for 10 million frames or more.
+Both agents quickly settled on one fixed behaviour that the built-in opponent exploits. With 1 seed and almost no
+learning, a comparison of curricula would only measure noise, so the sweep was stopped after these six runs.
 
 ### Full result tables
 
@@ -147,7 +158,7 @@ The notebooks (`notebooks/`) add learning curves, curriculum schedules, and spee
 
 Final return clearly better than baseline: none; clearly worse: none.
 
-**q_learning** (5000 training episodes, 3 seeds, threshold 475)
+**q-learning** (5000 training episodes, 3 seeds, threshold 475)
 
 | curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
 |---|---|---|---|---|---|---|
@@ -208,7 +219,7 @@ Final return clearly better than baseline: none; clearly worse: none.
 
 Final return clearly better than baseline: none; clearly worse: one-pass, hard, anti-curriculum, linear, logistic, mixture, polynomial, teacher-learning.
 
-**q_learning** (1500 training episodes, 3 seeds, threshold -110)
+**q-learning** (1500 training episodes, 3 seeds, threshold -110)
 
 | curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
 |---|---|---|---|---|---|---|
@@ -229,7 +240,29 @@ Final return clearly better than baseline: mixture, logarithmic, polynomial, har
 
 </details>
 
-**Boxing**: no results yet. Run `python -m scripts.run_experiments config/boxing.yaml`, then `python -m analysis.report --readme`.
+<details><summary><b>Boxing</b>: per-curriculum tables</summary>
+
+**dqn** (30 training episodes, 1 seeds, threshold 0)
+
+| curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
+|---|---|---|---|---|---|---|
+| **baseline** | -42.6 | – | – | -18.1 | – | 0/1 |
+| root-p | -43.3 | -0.7 | n/a (1 seed) | -41.0 | -23.0 | 0/1 |
+| one-pass | -48.5 | -5.9 | n/a (1 seed) | -40.2 | -22.1 | 0/1 |
+
+Final return clearly better than baseline: none; clearly worse: none.
+
+**ppo** (30 training episodes, 1 seeds, threshold 0)
+
+| curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
+|---|---|---|---|---|---|---|
+| root-p | -70.5 | +23.7 | n/a (1 seed) | -58.6 | -6.7 | 0/1 |
+| **baseline** | -94.2 | – | – | -51.9 | – | 0/1 |
+| one-pass | -100.0 | -5.8 | n/a (1 seed) | -90.4 | -38.5 | 0/1 |
+
+Final return clearly better than baseline: none; clearly worse: none.
+
+</details>
 
 <!-- results:end -->
 
@@ -327,6 +360,21 @@ Two more ways to watch an agent:
   tensorboard --logdir runs/cart_pole              # or runs/mountain_car, runs/atari_games/boxing
   ```
 
+  Every run has the same name format, `<agent>/<curriculum>/seed<k>` (e.g. `dqn/linear/seed0`), and the same sections,
+  numbered in reading order. The x-axis is environment steps.
+
+  | Section | What it shows |
+  |---|---|
+  | `1_eval` | return and success rate on the target task: **the thing to watch** |
+  | `2_curriculum` | the difficulty the agent is currently training on |
+  | `3_train` | training return, stability, AAR, SES, epsilon |
+  | `4_loss` | optimisation losses |
+
+  To compare runs, type a regex in the run filter on the left, e.g. `dqn/(baseline|linear)/`. The **HPARAMS** tab lists
+  every run with its final return and AUC, so all curricula can be compared in one table. To rebuild the logs of
+  finished experiments from `datasets/` (for example after deleting `runs/`), use
+  `python -m scripts.rebuild_tensorboard`.
+
 ## Running experiment sweeps (datasets for the notebooks)
 
 A sweep runs every agent × curriculum × seed listed in a YAML config, in parallel, and writes the datasets the
@@ -394,7 +442,7 @@ Unknown keys fail before any run starts.
 | `datasets/<env>/runs/` | per-run CSV + exact hyperparameters (used for resuming) | yes |
 | `datasets/<env>/config.yaml` | the config that produced the datasets | yes |
 | `logs/` | per-run training output | no |
-| `runs/` | TensorBoard logs | no |
+| `runs/` | TensorBoard logs (`python -m scripts.rebuild_tensorboard` recreates them from `datasets/`) | no |
 | `figures/` | per-run metric plots | no |
 | `agents/` | model checkpoints | no |
 

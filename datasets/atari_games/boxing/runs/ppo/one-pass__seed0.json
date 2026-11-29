@@ -1,0 +1,22 @@
+{
+  "overrides": {
+    "total_episodes": 30,
+    "evaluation_interval": 5
+  },
+  "hyperparameters": {
+    "total_episodes": 30,
+    "alpha": 0.00025,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_epsilon": 0.1,
+    "rollout_length": 1024,
+    "update_epochs": 4,
+    "minibatch_size": 256,
+    "entropy_coef": 0.01,
+    "value_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "print_interval": 1,
+    "evaluation_interval": 5,
+    "log_interval": 1
+  }
+}
