@@ -69,8 +69,16 @@ def evaluate_agent(env, agent: rl_methods.Agent, use_render: bool = False):
 
     return mean_reward, std_reward, total_reward, success_rate
 
-def safe_reward_shaping(time_reward, state, next_state):
-    return time_reward + 1000 * (0.9 * abs(next_state[1]) - abs(state[1]))
+SHAPING_SCALE = 1000
+
+def velocity_potential(state):
+    return SHAPING_SCALE * abs(state[1])
+
+def safe_reward_shaping(time_reward, state, next_state, done, gamma):
+    # Potential-based shaping F = gamma * phi(s') - phi(s) (Ng et al., 1999) preserves the optimal policy
+    # only if gamma matches the agent's discount and the potential of a terminal state is zero.
+    next_potential = 0.0 if done else velocity_potential(next_state)
+    return time_reward + gamma * next_potential - velocity_potential(state)
 
 def goal_oriented_reward_shaping():
     goal_position = 0.5
@@ -116,10 +124,11 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
         while not done and not truncated:
             action, props = agent.act(state, greedily=False)
             next_state, reward, done, truncated, _ = env.step(action)
-            reward = safe_reward_shaping(reward, state, next_state)
-            agent.train(state, action, reward, next_state, done, props['log_prob'])
+            shaped_reward = safe_reward_shaping(reward, state, next_state, done, agent.hyperparameters['gamma'])
+            agent.train(state, action, shaped_reward, next_state, done, props['log_prob'])
             state = next_state
 
+            # Metrics and the teacher curriculum use the raw environment reward (their thresholds are on that scale).
             total_reward += reward
             length += 1
 
