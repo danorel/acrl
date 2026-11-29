@@ -79,3 +79,15 @@ def test_single_seed_has_no_verdict():
     df = pd.DataFrame(_runs("baseline", [[0, 1]]) + _runs("linear", [[0, 9]]))
     summary = stats.compare_to_baseline(stats.per_run_metrics(df, threshold=10)).set_index("curriculum_name")
     assert summary.loc["linear", "final_return_verdict"] == "n/a (1 seed)"
+
+
+def test_speed_and_stability_metrics():
+    df = pd.DataFrame(_runs("baseline", [[0, 4, 8], [0, 2, 12]]) + _runs("linear", [[5, 10, 10], [6, 11, 11]]))
+    df["learning_stability"] = 1.0
+    metrics = stats.speed_and_stability(df, lambda agent: 10, early_threshold=5, threshold=10).set_index(["curriculum_name", "seed"])
+    assert metrics.loc[("linear", 0), "episodes_to_early"] == 10      # reached at evaluation 0 -> 10 episodes
+    assert metrics.loc[("baseline", 0), "episodes_to_threshold"] != metrics.loc[("baseline", 0), "episodes_to_threshold"]  # never: NaN
+    assert metrics.loc[("baseline", 1), "episodes_to_threshold"] == 30
+    assert metrics.loc[("linear", 0), "volatility"] == pytest.approx(2.5)  # |10-5| and |10-10|
+    table = stats.compare_speed_to_baseline(metrics.reset_index()).set_index("curriculum_name")
+    assert table.loc["baseline", "episodes_to_threshold_reached"] == 1

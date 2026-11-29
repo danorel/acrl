@@ -110,7 +110,8 @@ def run_one(env_name, agent_name, curriculum_name, seed, overrides, torch_thread
     start = time.time()
     with contextlib.ExitStack() as stack:
         if not render:
-            log = stack.enter_context(open(log_file, "w"))
+            # Line-buffered so `tail -f` on the run log shows progress live, not only when the run ends.
+            log = stack.enter_context(open(log_file, "w", buffering=1))
             stack.enter_context(contextlib.redirect_stdout(log))
             stack.enter_context(contextlib.redirect_stderr(log))
             configure_logging(logging.DEBUG)

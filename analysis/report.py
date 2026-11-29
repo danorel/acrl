@@ -13,9 +13,10 @@ from analysis import data, stats
 
 ENVIRONMENTS = {
     # threshold: the env's "solved" level (gym spec) or, for Boxing, beating the opponent on average.
-    "cart_pole": dict(title="CartPole", threshold=475, reward_range=(0, 500), parameter="Pole half-length", target=0.5),
-    "mountain_car": dict(title="MountainCar", threshold=-110, reward_range=(-1000, 0), parameter="Gravity", target=0.0025),
-    "boxing": dict(title="Boxing", threshold=0, reward_range=(-100, 100), parameter="Frameskip", target=4),
+    # early_threshold: a "decent policy" level, used to measure how fast a usable policy appears.
+    "cart_pole": dict(title="CartPole", threshold=475, early_threshold=200, reward_range=(0, 500), parameter="Pole half-length", target=0.5),
+    "mountain_car": dict(title="MountainCar", threshold=-110, early_threshold=-200, reward_range=(-1000, 0), parameter="Gravity", target=0.0025),
+    "boxing": dict(title="Boxing", threshold=0, early_threshold=-10, reward_range=(-100, 100), parameter="Frameskip", target=4),
 }
 
 
@@ -59,6 +60,30 @@ def format_summary(summary, agent_name):
     return table.reset_index(drop=True)
 
 
+def format_speed(env_name, df, config, agent_name):
+    """Speed and stability table for one agent: mean over seeds, '*' = 95% Welch interval vs baseline excludes zero."""
+    settings = ENVIRONMENTS[env_name]
+    metrics = stats.speed_and_stability(df, lambda agent: data.evaluation_interval(config, agent),
+                                        settings["early_threshold"], settings["threshold"])
+    table = stats.compare_speed_to_baseline(metrics)
+    table = table[table["agent_name"] == agent_name].set_index("curriculum_name").reindex(
+        [c for c in data.CURRICULUM_ORDER if c in set(table["curriculum_name"])])
+
+    def cell(row, metric, digits=0):
+        if row[f"{metric}_reached"] == 0:
+            return "never"
+        text = f"{row[metric]:.{digits}f}" + ("*" if row[f"{metric}_significant"] else "")
+        return text if row[f"{metric}_reached"] == row["seeds"] else f"{text} ({row[f'{metric}_reached']}/{row['seeds']} seeds)"
+
+    return pd.DataFrame({
+        f"episodes to {settings['early_threshold']:g}": [cell(r, "episodes_to_early") for _, r in table.iterrows()],
+        f"episodes to {settings['threshold']:g}": [cell(r, "episodes_to_threshold") for _, r in table.iterrows()],
+        "peak return": [cell(r, "peak") for _, r in table.iterrows()],
+        "eval jumps (lower = smoother)": [cell(r, "volatility") for _, r in table.iterrows()],
+        "train std (lower = smoother)": [cell(r, "train_stability") for _, r in table.iterrows()],
+    }, index=table.index).rename_axis("curriculum")
+
+
 def summarize(env_name, root=data.ROOT_DIR):
     df, config = data.load_datasets(env_name, root=root)
     settings = ENVIRONMENTS[env_name]
@@ -75,7 +100,8 @@ def markdown(env_name, root=data.ROOT_DIR):
         seeds = summary.loc[summary["agent_name"] == agent, "seeds"].max()
         budget = agent_config.get("total_episodes", "default")
         lines += [f"**{agent}** ({budget} training episodes, {seeds} seeds, threshold {settings['threshold']})", ""]
-        table = format_summary(summary, agent)[["curriculum", "final return", "Δ final vs baseline", "final verdict", "AUC", "Δ AUC vs baseline", "seeds reaching threshold"]]
+        table = format_summary(summary, agent)[["curriculum", "final return", "Δ final vs baseline",
+                                                "final verdict", "AUC", "Δ AUC vs baseline", "seeds reaching threshold"]]
         lines += [markdown_table(table), ""]
         better = summary[(summary["agent_name"] == agent) & (summary["final_return_verdict"] == "better")]["curriculum_name"].tolist()
         worse = summary[(summary["agent_name"] == agent) & (summary["final_return_verdict"] == "worse")]["curriculum_name"].tolist()

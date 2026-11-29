@@ -105,6 +105,50 @@ def compare_to_baseline(metrics, baseline="baseline"):
     return summary.sort_values(["agent_name", "final_return"], ascending=[True, False]).reset_index(drop=True)
 
 
+def speed_and_stability(df, config_intervals, early_threshold, threshold):
+    """Per run: how fast a good policy appears and how noisy training is.
+
+    episodes_to_early / episodes_to_threshold  training episodes until the first evaluation reaching the level (NaN if never)
+    peak            best evaluation return of the run
+    volatility      mean absolute change of evaluation return between consecutive evaluations (lower = smoother)
+    train_stability mean std of training returns within an evaluation block (lower = smoother)
+    """
+    rows = []
+    for (agent, curriculum, seed), run in df.groupby(["agent_name", "curriculum_name", "seed"]):
+        run = run.sort_values("evaluation")
+        returns = run["mean_reward"].to_numpy()
+        episodes = (run["evaluation"].to_numpy() + 1) * config_intervals(agent)
+
+        def first(level):
+            hit = returns >= level
+            return episodes[np.argmax(hit)] if hit.any() else np.nan
+
+        rows.append({"agent_name": agent, "curriculum_name": curriculum, "seed": seed,
+                     "episodes_to_early": first(early_threshold), "episodes_to_threshold": first(threshold),
+                     "peak": returns.max(), "volatility": np.abs(np.diff(returns)).mean() if len(returns) > 1 else np.nan,
+                     "train_stability": run["learning_stability"].mean()})
+    return pd.DataFrame(rows)
+
+
+SPEED_METRICS = ("episodes_to_early", "episodes_to_threshold", "peak", "volatility", "train_stability")
+
+
+def compare_speed_to_baseline(metrics, baseline="baseline"):
+    """Mean over seeds (seeds that never reach a level are excluded from its mean and counted separately)."""
+    rows = []
+    for agent, agent_metrics in metrics.groupby("agent_name"):
+        base = agent_metrics[agent_metrics["curriculum_name"] == baseline]
+        for curriculum, group in agent_metrics.groupby("curriculum_name"):
+            row = {"agent_name": agent, "curriculum_name": curriculum, "seeds": group["seed"].nunique()}
+            for metric in SPEED_METRICS:
+                row[metric], row[f"{metric}_ci"] = mean_ci(group[metric])
+                row[f"{metric}_reached"] = int(group[metric].notna().sum())
+                diff, ci = welch_diff_ci(group[metric], base[metric])
+                row[f"{metric}_significant"] = curriculum != baseline and not np.isnan(ci) and abs(diff) > ci
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def learning_curves(df):
     """Mean +/- 95% CI of evaluation reward over seeds at every evaluation, per agent x curriculum."""
     rows = []
