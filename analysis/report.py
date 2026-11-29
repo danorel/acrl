@@ -1,7 +1,8 @@
 """Result tables for the notebooks and the README.
 
-    python -m analysis.report            # markdown results for every environment with datasets
+    python -m analysis.report            # print markdown results for every environment with datasets
     python -m analysis.report cart_pole  # one environment
+    python -m analysis.report --readme   # write them into the README results block
 """
 import sys
 
@@ -82,13 +83,42 @@ def markdown(env_name, root=data.ROOT_DIR):
     return "\n".join(lines)
 
 
-def main():
-    envs = sys.argv[1:] or list(ENVIRONMENTS)
+README_MARKERS = ("<!-- results:start -->", "<!-- results:end -->")
+
+
+def results_markdown(envs):
+    sections = []
     for env_name in envs:
         try:
-            print(markdown(env_name))
-        except (FileNotFoundError, ValueError) as error:
-            print(f"### {ENVIRONMENTS[env_name]['title']}\n\nNo results: {error}\n")
+            sections.append(markdown(env_name))
+        except (FileNotFoundError, ValueError):
+            title = ENVIRONMENTS[env_name]["title"]
+            sections.append(f"### {title}\n\nNo results yet: run `python -m scripts.run_experiments config/{env_name}.yaml`, "
+                            f"then `python -m analysis.report --readme`.\n")
+    return "\n".join(sections)
+
+
+def write_readme(text, path=data.ROOT_DIR / "README.md"):
+    """Replace the generated block between the results markers in the README."""
+    readme = path.read_text()
+    start, end = README_MARKERS
+    if start not in readme or end not in readme:
+        raise SystemExit(f"{path} has no {start} ... {end} block")
+    head, rest = readme.split(start, 1)
+    _, tail = rest.split(end, 1)
+    path.write_text(f"{head}{start}\n{text}\n{end}{tail}")
+
+
+def main():
+    args = sys.argv[1:]
+    to_readme = "--readme" in args
+    envs = [a for a in args if a != "--readme"] or list(ENVIRONMENTS)
+    text = results_markdown(envs)
+    if to_readme:
+        write_readme(text)
+        print(f"README results updated for: {', '.join(envs)}")
+    else:
+        print(text)
 
 
 if __name__ == "__main__":

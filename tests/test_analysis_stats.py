@@ -64,3 +64,12 @@ def test_learning_curves_aggregate_over_seeds():
     df = pd.DataFrame(_runs("linear", [[0, 2], [0, 4]]))
     curves = stats.learning_curves(df)
     assert curves.query("evaluation == 1").iloc[0]["mean"] == pytest.approx(3.0)
+
+
+def test_write_readme_replaces_only_the_generated_block(tmp_path):
+    from analysis import report
+
+    readme = tmp_path / "README.md"
+    readme.write_text("intro\n<!-- results:start -->\nold\n<!-- results:end -->\noutro\n")
+    report.write_readme("new tables", readme)
+    assert readme.read_text() == "intro\n<!-- results:start -->\nnew tables\n<!-- results:end -->\noutro\n"

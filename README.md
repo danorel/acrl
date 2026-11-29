@@ -142,7 +142,26 @@ Dataset columns: `agent_name`, `curriculum_name`, `seed`, `evaluation`, `steps` 
 ## Analysis
 
 `notebooks/CartPole.ipynb`, `notebooks/MountainCar.ipynb` and `notebooks/Boxing.ipynb` load the datasets and compare
-all curricula against the baseline.
+all curricula against the baseline: difference-to-baseline heatmaps across agents, rankings with confidence intervals,
+learning curves of each curriculum vs the baseline, and the realised curriculum schedules. Figures are also saved to
+`figures/<env>/comparison/`.
+
+## Results
+
+Produced by the configs in `config/` (budgets reduced to fit a local machine; see each config) and summarised with
+`python -m analysis.report --readme`. All numbers are evaluation returns on the **target task**, given as mean ± 95% t
+interval over seeds:
+
+- **final return**: mean over the last 20% of evaluations (where training ended up);
+- **AUC**: mean over all evaluations (speed and level combined; every curriculum gets the same episode budget);
+- **Δ vs baseline**: Welch 95% interval; the verdict is *better*/*worse* only when that interval excludes zero;
+- **seeds reaching threshold**: seeds whose evaluation return reached the threshold at least once.
+
+With 2–3 seeds the intervals are wide. "No clear difference" means the data cannot separate a method from the
+baseline, not that the two are equal.
+
+<!-- results:start -->
+<!-- results:end -->
 
 ## Contributing
 
