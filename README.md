@@ -4,8 +4,6 @@ Does training a reinforcement-learning agent on easier versions of a task first 
 thesis project compares **12 curriculum strategies** across **3 environments** and **3 agent families** (DQN, PPO, tabular
 Q-learning), with several seeds per configuration and 95% confidence intervals against a no-curriculum baseline.
 
-![CartPole DQN: each curriculum (blue) vs the baseline (gray), mean and 95% CI over 3 seeds](docs/images/cart_pole_dqn_curves.png)
-
 ## At a glance
 
 | Environment | Agents | Curriculum parameter (easy → target) |
@@ -18,99 +16,117 @@ Curricula: `baseline` (no curriculum), `one-pass`, `root-p`, `hard`, `linear`, `
 `polynomial`, `anti-curriculum` (target → easy), `transfer-learning`, `teacher-learning`.
 Every curriculum ends on the target task, and agents are always evaluated on the target task (the env default).
 
-**Findings.** Whether a curriculum helps depends on the agent and on what the easy tasks teach:
+**In short:** curricula rarely changed where training ended up. They changed how fast agents got there: for the
+better when the easy version of a task needs the same skill as the real one (CartPole), for the worse when it can be
+solved some other way (MountainCar). See [Results](#results).
 
-- **CartPole:** no difference in final return, but DQN likely finds a good policy sooner with a curriculum. All 11
-  curricula reach a return of 200 earlier than the baseline (60–127 vs 143 episodes), and 5 of them solve the task (475)
-  on every seed, against 2 of 3 seeds for the baseline. DQN's instability then erases the head start by the end of
-  training.
-- **MountainCar, Q-learning:** 4 of 11 curricula reach a significantly better final return (up to +29 over the
-  baseline), but most learn more slowly on the target task while they train on easier ones.
-- **MountainCar, PPO:** 8 of 11 curricula are significantly **worse**. At gravity ≤ 0.001, the easy first third of the
-  curriculum, "always push right" already solves the task, so the easy tasks teach a strategy that fails on the target
-  task. PPO commits to it, while ε-greedy agents keep exploring.
+**What's in the code base:**
 
-Details and Boxing are in [Results](#results).
-
-**What the code base shows:**
-
-- **Correctness audit of the original thesis code.** The first version could not support its conclusions, so it was
-  fixed bug by bug, each with a commit that explains the root cause:
-  - the learning rate decayed to ~0 within the first updates (after one update on MountainCar);
-  - "PPO" sampled stale transitions from a replay buffer and ran GAE over shuffled data; it is now an on-policy rollout
-    PPO, checked against CartPole;
-  - tabular Q-learning updated the wrong table cells (NumPy tuple fancy-indexing) and bootstrapped from terminal states;
-  - curriculum bugs: `root-p` was constant, `mixture` reset to the easiest task halfway through, CartPole physics were
-    only partially updated, and two environments trained on a different final task than the one they were evaluated on;
-  - training metrics paired per-episode rewards with per-step factors.
-- **Reproducible experiments.** YAML-configured sweeps run in parallel and resume after interruption. Every run is
-  seeded and stores its exact hyperparameters, and results from different configs never mix.
-- **Honest statistics.** Metrics are computed per run and then aggregated over seeds with t intervals. A method is
-  called better or worse only when its Welch interval against the baseline excludes zero.
-- **Tooling.** A live progress bar with metrics, TensorBoard, a game window that shows the agent every 10% of
-  training with a progress overlay, and 130+ tests (pytest) covering agents, curricula, metrics and configs.
+- **A correctness audit of the original thesis code.** The first version had bugs that made its conclusions
+  unreliable. Each one is fixed in its own commit that explains the cause. The main ones:
+  - the learning rate shrank to almost zero after the first few updates;
+  - "PPO" was not really PPO: it trained on stale data from a replay buffer. It is now a standard on-policy PPO,
+    checked on CartPole;
+  - Q-learning wrote its updates into the wrong cells of its table;
+  - several curricula were broken: one never changed difficulty, one jumped back to the easiest task halfway through,
+    and two environments trained on a different final task than the one used for evaluation.
+- **Reproducible experiments.** Each sweep is a YAML file. Runs execute in parallel, resume after an interruption,
+  are seeded, and record their exact settings.
+- **Careful statistics.** Every configuration runs with several seeds. A curriculum is called better or worse only
+  when its 95% confidence interval against the baseline excludes zero.
+- **Tooling.** Live progress bars, TensorBoard, a window that shows the agent playing every 10% of training, and
+  130+ tests.
 
 ## Results
 
-Produced by the configs in `config/` (budgets reduced to fit a local machine; see each config) and summarised with
-`python -m analysis.report --readme`. All numbers are evaluation returns on the **target task**, given as mean ± 95% t
-interval over seeds:
+Training budgets are cut down to fit a laptop (see `config/`). Each configuration ran with 3 seeds (Boxing: 1). All
+numbers are evaluation returns on the target task.
 
-- **final return**: mean over the last 20% of evaluations (where training ended up);
-- **AUC**: mean over all evaluations (speed and level combined; every curriculum gets the same episode budget);
-- **Δ vs baseline**: Welch 95% interval; the verdict is *better*/*worse* only when that interval excludes zero;
-- **seeds reaching threshold**: seeds whose evaluation return reached the threshold at least once.
+### Summary
 
-With 2–3 seeds the intervals are wide. "No clear difference" means the data cannot separate a method from the
-baseline, not that the two are equal.
+Curricula barely changed the final result. They changed how quickly agents got there, and whether they got there at
+all. What decided it was one question: **does the easy version of the task need the same skill as the real one?**
 
-### Key findings
+- **CartPole: yes.** A longer pole falls more slowly but is balanced the same way. Curricula helped DQN find a good
+  policy sooner.
+- **MountainCar: no.** Under weak gravity the car reaches the flag by just driving right. Under real gravity it has to
+  rock back and forth to build momentum. Curricula badly hurt PPO, which never recovered from the easy tasks,
+  and helped Q-learning only a little.
+- **Boxing:** the budget is too small to say anything (see below).
 
-*Interpretation of the tables below; update it when the datasets change.*
+With 3 seeds most differences are not statistically significant, so read the speed-ups below as likely, not proven.
 
-**CartPole** (`config/cart_pole.yaml`: DQN 500 episodes, Q-learning 5000 episodes, 3 seeds):
+### CartPole
 
-- **Final return:** no curriculum separates from the baseline at the 95% level, for either agent. Vanilla DQN oscillates
-  strongly between consecutive evaluations (50 to 350 return) for every curriculum, including the baseline, so where
-  training ends up is mostly noise.
-- **Speed (DQN):** curricula reach good policies sooner. Every curriculum reaches a return of 200 earlier than the
-  baseline: 60–127 training episodes against 143 (transfer-learning 60, root-p 67, teacher-learning 73). Five curricula
-  (linear, logistic, one-pass, teacher-learning, transfer-learning) reach the solved level 475 on all 3 seeds and peak at
-  500, against 2 of 3 seeds and 425 episodes for the baseline (transfer-learning: 240 episodes). None of these
-  differences is significant on its own with 3 seeds. Still, the direction is the same for all 11 curricula; the caveat
-  is that they all share the same three baseline seeds.
-- **Stability (DQN):** one-pass is the only significant CartPole result. Its training rewards vary less than the
-  baseline's (std 20 vs 32 per evaluation block), and its evaluation return jumps least between evaluations (44 vs 56).
-- **Q-learning:** final return is within ±16 of the baseline for every curriculum. No seed reaches 475, and the curves are
-  still rising at 5000 episodes. Curricula make training significantly noisier for 9 of 11 schedules (partly mechanical:
-  a longer pole gives longer, more variable episodes). Logarithmic, polynomial and teacher-learning also peak
-  significantly lower (190–260 vs 355).
-- **Next steps:** more seeds (5–10) to confirm the DQN speed-up, longer Q-learning budgets, and a more stable DQN
-  (e.g. Double DQN, lower learning rate), so that an early lead is not lost to the agent's own instability.
+**Setup.** DQN for 500 episodes and Q-learning for 5000 episodes, 3 seeds each. The curriculum shortens the pole from
+1.0 to 0.5, the target task.
 
-**MountainCar** (`config/mountain_car.yaml`: DQN 200, PPO 250, Q-learning 1500 episodes, 3 seeds):
+**Main result.** Curricula did not change the final result, but DQN likely found a good policy sooner with one.
 
-- **The easy end of the curriculum teaches the wrong skill.** The engine force is 0.001. With gravity ≤ 0.001 (the first
-  third of the 0.00025 → 0.0025 range), always pushing right reaches the goal in under 70 steps. At the target gravity
-  0.0025 it never does, and the car has to swing back and forth to build momentum.
-- **PPO:** 8 of 11 curricula are significantly worse than the baseline. Most of them never leave −1000 on the target task.
-  The three that cope (root-p, logarithmic, transfer-learning) move to hard gravity early. Anti-curriculum shows the
-  mechanism directly: PPO reaches about −600 on the target task while training on it, then falls back to −1000 once the
-  curriculum moves to the easy tasks.
-- **Q-learning:** mixture (+29 ± 7), logarithmic, polynomial and hard have a significantly better final return than the
-  baseline (−188). However, most curricula have a lower AUC because evaluation on the target task suffers while the
-  agent trains on easier gravity: better final policy, slower learning on the target.
-- **DQN:** no significant differences. Gradual schedules (one-pass, linear, mixture) have the highest means, but
-  outcomes are bimodal per seed (solved or not), so 3 seeds cannot separate them.
+| Agent | Final return vs baseline | Learning speed vs baseline |
+|---|---|---|
+| DQN | No difference | Faster: first return of 200 after 60 to 127 episodes instead of 143, with all 11 curricula. Five curricula solved the task (return 475) on all 3 seeds; the baseline did on 2 |
+| Q-learning | No difference (within 16 points) | No difference. Training was noisier with most curricula |
+
+**Why.** A longer pole falls more slowly but is balanced the same way, so the easy tasks teach the skill the real task
+needs. The DQN speed-up is not significant for any single curriculum with 3 seeds, but all 11 point the same way. They
+share the same three baseline runs, though, so an unlucky baseline would look the same. The advantage is gone by the
+end because DQN itself is unstable: its return swings between about 50 and 350 from one evaluation to the next, with
+or without a curriculum. One-pass is the only significant result here: it made DQN's training noticeably smoother.
+Q-learning was still improving after 5000 episodes, so its budget was too short to show any effect.
+
+![CartPole DQN: each curriculum (blue) vs the baseline (gray), mean and 95% CI over 3 seeds](docs/images/cart_pole_dqn_curves.png)
+
+### MountainCar
+
+**Setup.** DQN for 200 episodes, PPO for 250 and Q-learning for 1500, 3 seeds each. The curriculum raises gravity from
+0.00025 to 0.0025, the target task.
+
+**Main result.** Curricula hurt PPO badly and helped Q-learning a little.
+
+| Agent | Final return vs baseline | Learning speed vs baseline |
+|---|---|---|
+| DQN | No clear difference: results vary too much between seeds | No clear difference |
+| PPO | Worse with 8 of 11 curricula; most never reach the flag (−1000 vs −375) | Slower or never |
+| Q-learning | Better with 4 of 11 curricula; best is mixture (−158 vs −188) | Slower with most curricula while they train on easy tasks |
+
+**Why.** The engine pushes with a force of 0.001. Over the first third of the curriculum (gravity up to 0.001),
+driving right without stopping reaches the flag in under 70 steps. Under the real gravity that never works: the car
+has to rock back and forth to build momentum. So the easy tasks reward a habit the real task punishes, and PPO does not
+recover from it within the budget. The three curricula that move to strong gravity early (root-p, logarithmic,
+transfer-learning) avoid the problem. Anti-curriculum shows the mechanism most clearly: it starts on the real task,
+where PPO reaches about −600, then drops back to −1000 once the curriculum switches to the easy tasks. Q-learning
+keeps taking random exploratory actions, which is the likely reason it recovers and ends up slightly ahead.
 
 ![MountainCar PPO: most curricula never leave -1000 on the target task](docs/images/mountain_car_ppo_curves.png)
 
-**Boxing**: sweep in progress (1 seed). Regenerate the tables with `python -m analysis.report --readme`.
+### Boxing
 
-![CartPole: final return of each curriculum minus the baseline, per agent](docs/images/cart_pole_delta_final_return.png)
+**Setup.** DQN and PPO for 30 episodes, 1 seed. The curriculum raises frameskip from 1 to 4, the target task.
+
+**Main result.** Pending: the sweep is still running.
+
+| Agent | Final return vs baseline | Learning speed vs baseline |
+|---|---|---|
+| DQN | Pending | Pending |
+| PPO | Pending | Pending |
+
+**Why.** Atari agents usually need millions of steps. At this budget, expect a check that the pipeline works, not
+evidence about curricula.
+
+### Full result tables
+
+Generated from `datasets/` with `python -m analysis.report --readme`. Each row is mean ± 95% interval over seeds.
+
+- **final return:** average over the last 20% of evaluations, i.e. where training ended up;
+- **AUC:** average over all evaluations, i.e. how fast the agent got there;
+- **Δ vs baseline:** the difference to the baseline. The verdict is *better* or *worse* only when the interval excludes
+  zero; "no clear difference" means the data cannot tell the two apart, not that they are equal.
+
+The notebooks (`notebooks/`) add learning curves, curriculum schedules, and speed and stability tables.
 
 <!-- results:start -->
-### CartPole
+<details><summary><b>CartPole</b>: per-curriculum tables</summary>
 
 **dqn** (500 training episodes, 3 seeds, threshold 475)
 
@@ -150,7 +166,9 @@ Final return clearly better than baseline: none; clearly worse: none.
 
 Final return clearly better than baseline: none; clearly worse: none.
 
-### MountainCar
+</details>
+
+<details><summary><b>MountainCar</b>: per-curriculum tables</summary>
 
 **dqn** (200 training episodes, 3 seeds, threshold -110)
 
@@ -209,9 +227,9 @@ Final return clearly better than baseline: none; clearly worse: one-pass, hard, 
 
 Final return clearly better than baseline: mixture, logarithmic, polynomial, hard; clearly worse: none.
 
-### Boxing
+</details>
 
-No results yet: run `python -m scripts.run_experiments config/boxing.yaml`, then `python -m analysis.report --readme`.
+**Boxing**: no results yet. Run `python -m scripts.run_experiments config/boxing.yaml`, then `python -m analysis.report --readme`.
 
 <!-- results:end -->
 

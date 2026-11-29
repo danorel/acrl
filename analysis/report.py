@@ -94,7 +94,7 @@ def summarize(env_name, root=data.ROOT_DIR):
 def markdown(env_name, root=data.ROOT_DIR):
     settings = ENVIRONMENTS[env_name]
     df, config, summary = summarize(env_name, root)
-    lines = [f"### {settings['title']}", ""]
+    lines = [f"<details><summary><b>{settings['title']}</b>: per-curriculum tables</summary>", ""]
     for agent in sorted(summary["agent_name"].unique()):
         agent_config = (config.get("agents") or {}).get(agent.replace("_", "-")) or (config.get("agents") or {}).get(agent) or {}
         seeds = summary.loc[summary["agent_name"] == agent, "seeds"].max()
@@ -106,6 +106,7 @@ def markdown(env_name, root=data.ROOT_DIR):
         better = summary[(summary["agent_name"] == agent) & (summary["final_return_verdict"] == "better")]["curriculum_name"].tolist()
         worse = summary[(summary["agent_name"] == agent) & (summary["final_return_verdict"] == "worse")]["curriculum_name"].tolist()
         lines += [f"Final return clearly better than baseline: {', '.join(better) or 'none'}; clearly worse: {', '.join(worse) or 'none'}.", ""]
+    lines += ["</details>", ""]
     return "\n".join(lines)
 
 
@@ -119,7 +120,7 @@ def results_markdown(envs):
             sections.append(markdown(env_name))
         except (FileNotFoundError, ValueError):
             title = ENVIRONMENTS[env_name]["title"]
-            sections.append(f"### {title}\n\nNo results yet: run `python -m scripts.run_experiments config/{env_name}.yaml`, "
+            sections.append(f"**{title}**: no results yet. Run `python -m scripts.run_experiments config/{env_name}.yaml`, "
                             f"then `python -m analysis.report --readme`.\n")
     return "\n".join(sections)
 
