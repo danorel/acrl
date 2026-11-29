@@ -1,6 +1,7 @@
 import gym
 import numpy as np
 
+from PIL import Image
 from tqdm import tqdm
 
 import environments.atari_games.boxing.metrics as metrics
@@ -8,8 +9,27 @@ import environments.atari_games.boxing.rl_methods as rl_methods
 
 from env_variables import *
 
-num_envs = 4
-env = gym.make('ALE/Boxing-v5', render_mode='rgb_array', frameskip=4)
+FRAME_SIZE = 42
+FRAME_STACK = 4
+
+class PreprocessFrame(gym.ObservationWrapper):
+    """Grayscale + resize to FRAME_SIZE x FRAME_SIZE, kept as uint8 so replay memory stays small."""
+
+    def __init__(self, env, size=FRAME_SIZE):
+        super().__init__(env)
+        self.size = size
+        self.observation_space = gym.spaces.Box(low=0, high=255, shape=(size, size), dtype=np.uint8)
+
+    def observation(self, observation):
+        frame = Image.fromarray(observation).convert('L').resize((self.size, self.size), Image.BILINEAR)
+        return np.asarray(frame, dtype=np.uint8)
+
+def make_env(render_mode='rgb_array'):
+    # A single frame hides motion (where the opponent is moving), so stack the last FRAME_STACK frames.
+    env = gym.make('ALE/Boxing-v5', render_mode=render_mode, frameskip=4)
+    return gym.wrappers.FrameStack(PreprocessFrame(env), FRAME_STACK)
+
+env = make_env()
 optimal_mean_reward = 100
 
 def update_env_parameters(env, frame_skip=None):
@@ -96,8 +116,8 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
     return agent, aar, ses, stability
 
 def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False):
-    training_env = gym.make('ALE/Boxing-v5', render_mode='rgb_array', frameskip=4)
-    evaluation_env = gym.make('ALE/Boxing-v5', render_mode='human' if use_render else 'rgb_array', frameskip=4)
+    training_env = make_env()
+    evaluation_env = make_env(render_mode='human' if use_render else 'rgb_array')
 
     total_episodes = agent.hyperparameters['total_episodes']
     evaluation_interval = agent.hyperparameters['evaluation_interval']

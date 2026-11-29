@@ -2,7 +2,6 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
-import torchvision.transforms as transforms
 import pathlib
 import random
 import numpy as np
@@ -29,7 +28,7 @@ def add_gradient_logging(model, threshold=1e-6):
 class DQNNetwork(nn.Module):
     def __init__(self, action_size, hidden_size = 64):
         super(DQNNetwork, self).__init__()
-        self.conv1 = nn.Conv2d(1, 24, kernel_size=5, stride=2)
+        self.conv1 = nn.Conv2d(boxing_env.FRAME_STACK, 24, kernel_size=5, stride=2)
         self.conv2 = nn.Conv2d(24, 32, kernel_size=3, stride=1)
         self.conv3 = nn.Conv2d(32, 32, kernel_size=2, stride=1)
 
@@ -37,7 +36,7 @@ class DQNNetwork(nn.Module):
             output_size = (input_size - kernel_size + 2 * padding) // stride + 1
             return output_size
 
-        h, w = 42, 42
+        h, w = boxing_env.FRAME_SIZE, boxing_env.FRAME_SIZE
         h = conv2d_output_size(h, kernel_size=5, stride=2)
         w = conv2d_output_size(w, kernel_size=5, stride=2)
         h = conv2d_output_size(h, kernel_size=3, stride=1)
@@ -72,10 +71,10 @@ class DQNAgent(boxing_rl.Agent):
             "batch_size": 256,
             "initial_epsilon": 1.0,
             "minimum_epsilon": 0.01,
-            "epsilon_decay": 0.995,
+            "epsilon_decay": 0.99992,
             "print_interval": 1,
             "evaluation_interval": 5,
-            'train_interval': 50,
+            'train_interval': 4,
             "update_interval": 500,
             'log_interval': 1,
         }
@@ -88,19 +87,14 @@ class DQNAgent(boxing_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.current_model.parameters(), lr=self.hyperparameters['alpha'])
-        self.transform = transforms.Compose([
-            transforms.ToPILImage(),
-            transforms.Grayscale(num_output_channels=1),
-            transforms.Resize((42, 42)),
-            transforms.ToTensor(),
-        ])
         self.epsilon = self.hyperparameters['initial_epsilon']
 
     def preprocess_single(self, state):
-        return self.transform(state).to(self.device)
-    
+        return self.preprocess_batch([state])[0]
+
     def preprocess_batch(self, states):
-        return torch.stack([self.transform(state) for state in states]).to(self.device)
+        # Frames are stored as uint8 (FRAME_STACK, FRAME_SIZE, FRAME_SIZE); scale to [0, 1] only for the network.
+        return torch.as_tensor(np.stack([np.asarray(state) for state in states]), device=self.device).float() / 255.0
 
     def act(self, state, greedily: bool = False):
         is_exploratory = False
@@ -125,15 +119,17 @@ class DQNAgent(boxing_rl.Agent):
     def train(self, prev_state, action, reward, next_state, done, log_prob):
         self.steps_count += 1
 
-        self.replay_buffer.append(Transition(prev_state, action, reward, next_state, done))
+        # FrameStack returns LazyFrames; materialize to a compact uint8 array before storing.
+        self.replay_buffer.append(Transition(np.asarray(prev_state), action, reward, np.asarray(next_state), done))
+
+        # Decay per environment step, so the exploration schedule does not depend on train_interval.
+        self.epsilon = max(self.hyperparameters['minimum_epsilon'], self.epsilon * self.hyperparameters['epsilon_decay'])
+
         if len(self.replay_buffer) < self.hyperparameters['batch_size']:
             return
-        
+
         if self.steps_count % self.hyperparameters['train_interval'] != 0:
             return
-        else:
-            self.epsilon *= self.hyperparameters['epsilon_decay']
-            self.epsilon = max(self.hyperparameters['minimum_epsilon'], self.epsilon)
 
         transitions = random.sample(self.replay_buffer, self.hyperparameters['batch_size'])
         states, actions, rewards, next_states, dones = zip(*transitions)

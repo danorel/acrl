@@ -2,9 +2,9 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
-import torchvision.transforms as transforms
 import pathlib
 import random
+import numpy as np
 from collections import deque, namedtuple
 import environments.atari_games.boxing.environment as boxing_env
 import environments.atari_games.boxing.rl_methods as boxing_rl
@@ -29,7 +29,7 @@ class PPONetwork(nn.Module):
     def __init__(self, action_size):
         super(PPONetwork, self).__init__()
 
-        self.conv1 = nn.Conv2d(1, 16, kernel_size=8, stride=4)
+        self.conv1 = nn.Conv2d(boxing_env.FRAME_STACK, 16, kernel_size=8, stride=4)
         self.conv2 = nn.Conv2d(16, 32, kernel_size=4, stride=2)
         self.conv3 = nn.Conv2d(32, 32, kernel_size=3, stride=1)
 
@@ -37,7 +37,7 @@ class PPONetwork(nn.Module):
             output_size = (input_size - kernel_size + 2 * padding) // stride + 1
             return output_size
 
-        h, w = 42, 42
+        h, w = boxing_env.FRAME_SIZE, boxing_env.FRAME_SIZE
         h = conv2d_output_size(h, kernel_size=8, stride=4)
         w = conv2d_output_size(w, kernel_size=8, stride=4)
         h = conv2d_output_size(h, kernel_size=4, stride=2)
@@ -86,20 +86,13 @@ class PPOAgent(boxing_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.model.parameters(), lr=self.hyperparameters['alpha'])
-        self.transform = transforms.Compose([
-            transforms.ToPILImage(),
-            transforms.Grayscale(num_output_channels=1),
-            transforms.Resize((42, 42)),
-            transforms.ToTensor(),
-        ])
 
     def preprocess_single(self, state):
-        state = self.transform(state)
-        return state.to(self.device)
-    
+        return self.preprocess_batch([state])[0]
+
     def preprocess_batch(self, states):
-        state_tensors = torch.stack([self.transform(state) for state in states])
-        return state_tensors.to(self.device)
+        # Frames are stored as uint8 (FRAME_STACK, FRAME_SIZE, FRAME_SIZE); scale to [0, 1] only for the network.
+        return torch.as_tensor(np.stack([np.asarray(state) for state in states]), device=self.device).float() / 255.0
     
     def act(self, state, greedily: bool = False):
         state_tensor = self.preprocess_single(state).unsqueeze(0)
@@ -147,7 +140,7 @@ class PPOAgent(boxing_rl.Agent):
     def train(self, prev_state, action, reward, next_state, done, log_prob):
         self.steps_count += 1
 
-        self.replay_buffer.append(Transition(prev_state, action, reward, next_state, done, log_prob))
+        self.replay_buffer.append(Transition(np.asarray(prev_state), action, reward, np.asarray(next_state), done, log_prob))
         
         if len(self.replay_buffer) < self.hyperparameters['batch_size']:
             return
