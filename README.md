@@ -233,6 +233,41 @@ Final return clearly better than baseline: mixture, logarithmic, polynomial, har
 
 <!-- results:end -->
 
+## Future directions
+
+The results suggest several directions worth exploring. Each one follows from a specific finding above.
+
+1. **Choose what the curriculum varies, not just how fast.** MountainCar failed because weak gravity makes the task
+   solvable in a different way. A curriculum that keeps the skill the same should behave differently, for example
+   starting the car part-way up the hill or with some initial speed, then moving the start back down (the idea behind
+   *Reverse Curriculum Generation*, Florensa et al., 2017). Comparing such a curriculum with the gravity one would test
+   the main claim of this project directly.
+
+2. **Confirm the CartPole speed-up.** Every curriculum helped DQN reach a good policy sooner, but none of the
+   differences was significant with 3 seeds. Ten or more seeds, with time-to-threshold as the main metric, would show
+   whether the effect is real.
+
+3. **Let the teacher watch the target task.** Here the teacher curriculum adapted to the reward on the current, easy
+   task. That is exactly the signal that misled PPO on MountainCar. Teachers driven by learning progress (Matiisen et
+   al., 2017; ALP-GMM, Portelas et al., 2019), or a simple check of target-task return before raising difficulty, could
+   catch a curriculum that teaches the wrong habit.
+
+4. **Study how exploration interacts with curricula.** PPO, whose exploration fades as its policy becomes confident,
+   was hurt the most, while ε-greedy agents recovered. Keeping exploration up when the task changes, for example by
+   raising PPO's entropy bonus at each curriculum step, may be enough to fix it.
+
+5. **Use stronger baselines and longer runs.** Vanilla DQN's instability hid most effects on CartPole. Double DQN,
+   longer budgets and a tuned learning rate would show whether curricula still matter once the agent itself is stable.
+
+6. **Scale the Atari experiment, or replace it.** Boxing needs millions of frames, which a laptop cannot provide.
+   Either run it on a GPU with parallel environments, or use MinAtar (Young & Tian, 2019): small Atari-like games
+   designed for exactly this kind of study on modest hardware.
+
+7. **Use statistics built for few seeds.** The interquartile mean and performance profiles from *rliable* (Agarwal et
+   al., 2021) are more robust than means with t intervals when only a handful of runs is affordable.
+
+For a broader overview of curriculum learning in RL, see the survey by Narvekar et al. (2020).
+
 ## Quickstart
 
 Python 3.11 with [uv](https://docs.astral.sh/uv/):
