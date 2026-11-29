@@ -57,3 +57,24 @@ def test_anti_curriculum_goes_from_high_to_low(env_name):
     assert values[0] == pytest.approx(high)
     assert values[-1] == pytest.approx(low)
     assert np.all(np.diff(values) <= 1e-12)
+
+
+TEACHER_REWARDS = {"cart_pole": (0.0, 500.0), "mountain_car": (-1000.0, -110.0), "boxing": (-100.0, 100.0)}
+
+
+@pytest.mark.parametrize("env_name", ENVS)
+@pytest.mark.parametrize("direction", ["up", "down"])
+def test_teacher_moves_difficulty_towards_reward_target(env_name, direction):
+    experiments, make_env, read_param, (low, high) = ENVS[env_name]
+    min_reward, max_reward = TEACHER_REWARDS[env_name]
+    curriculum = experiments.get_curriculum(_stub_agent("teacher-learning"))
+    env = make_env()
+    mean_reward = max_reward if direction == "up" else min_reward
+
+    values = [read_param(env)]
+    for evaluation in range(TOTAL_EVALUATIONS * 2):
+        curriculum(env, evaluation, TOTAL_EVALUATIONS, aar=0.0, mean_reward=mean_reward)
+        values.append(read_param(env))
+
+    expected_end = high if direction == "up" else low
+    assert values[-1] == pytest.approx(expected_end), values
