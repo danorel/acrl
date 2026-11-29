@@ -99,7 +99,8 @@ def compare_to_baseline(metrics, baseline="baseline"):
     # A difference is called out only when its 95% CI excludes zero.
     for metric in ("final_return", "auc"):
         diff, ci = summary[f"{metric}_vs_baseline"], summary[f"{metric}_vs_baseline_ci"]
-        summary[f"{metric}_verdict"] = np.select([diff - ci > 0, diff + ci < 0], ["better", "worse"], default="no clear difference")
+        summary[f"{metric}_verdict"] = np.select([ci.isna(), diff - ci > 0, diff + ci < 0],
+                                                 ["n/a (1 seed)", "better", "worse"], default="no clear difference")
         summary.loc[summary["curriculum_name"] == baseline, f"{metric}_verdict"] = "baseline"
     return summary.sort_values(["agent_name", "final_return"], ascending=[True, False]).reset_index(drop=True)
 

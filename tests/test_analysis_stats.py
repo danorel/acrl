@@ -73,3 +73,9 @@ def test_write_readme_replaces_only_the_generated_block(tmp_path):
     readme.write_text("intro\n<!-- results:start -->\nold\n<!-- results:end -->\noutro\n")
     report.write_readme("new tables", readme)
     assert readme.read_text() == "intro\n<!-- results:start -->\nnew tables\n<!-- results:end -->\noutro\n"
+
+
+def test_single_seed_has_no_verdict():
+    df = pd.DataFrame(_runs("baseline", [[0, 1]]) + _runs("linear", [[0, 9]]))
+    summary = stats.compare_to_baseline(stats.per_run_metrics(df, threshold=10)).set_index("curriculum_name")
+    assert summary.loc["linear", "final_return_verdict"] == "n/a (1 seed)"
