@@ -49,12 +49,12 @@ class DQNAgent(cart_pole_rl.Agent):
             "gamma": 0.99,
             "replay_buffer_size": 50000,
             "batch_size": 128,
-            "initial_epsilon": 0.01,
+            "initial_epsilon": 1.0,
             "minimum_epsilon": 0.01,
-            "epsilon_decay": 0.9999,
+            "epsilon_decay": 0.995,
             "print_interval": 10,
             "evaluation_interval": 50,
-            'train_interval': 100,
+            'train_interval': 10,
             "update_interval": 500,
             'log_interval': 1,
         }
@@ -120,9 +120,8 @@ class DQNAgent(cart_pole_rl.Agent):
         self.optimizer.zero_grad()
         total_loss.backward()
         self.optimizer.step()
-        
 
-        if self.steps_count % self.hyperparameters['train_interval'] != 0:
+        if self.steps_count % self.hyperparameters['train_interval'] == 0:
             self.epsilon *= self.hyperparameters['epsilon_decay']
             self.epsilon = max(self.hyperparameters['minimum_epsilon'], self.epsilon)
 
