@@ -12,8 +12,9 @@ def ses(actions_taken, terminal_states):
     return safe_actions / exploration_actions if exploration_actions > 0 else 0
 
 def adjustment_factor(env, episode, total_episodes):
-    min_gravity = 0.0025
-    max_gravity = 0.025
+    # Must match the curriculum range in experiments.get_curriculum.
+    min_gravity = 0.00025
+    max_gravity = 0.0025
 
     current_gravity = env.unwrapped.gravity
 

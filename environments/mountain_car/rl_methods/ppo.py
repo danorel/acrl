@@ -110,9 +110,12 @@ class PPOAgent(mountain_car_rl.Agent):
         with torch.no_grad():
             logits, _ = self.model(self.preprocess_batch([state]))
         dist = torch.distributions.Categorical(logits=logits)
-        action = logits.argmax(dim=-1) if greedily else dist.sample()
+        greedy_action = logits.argmax(dim=-1)
+        action = greedy_action if greedily else dist.sample()
         log_prob = dist.log_prob(action)
-        return action.item(), dict(is_exploratory=False, log_prob=log_prob.item())
+        # For SES, a sampled action that deviates from the greedy one counts as exploratory.
+        is_exploratory = bool(action.item() != greedy_action.item())
+        return action.item(), dict(is_exploratory=is_exploratory, log_prob=log_prob.item())
 
     def train(self, prev_state, action, reward, next_state, done, log_prob, truncated=False):
         self.steps_count += 1

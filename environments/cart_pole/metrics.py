@@ -12,8 +12,9 @@ def ses(actions_taken, terminal_states):
     return safe_actions / exploration_actions if exploration_actions > 0 else 0
 
 def adjustment_factor(env, episode, total_episodes):
-    min_pole_length = 0.25
-    max_pole_length = 0.5
+    # Must match the curriculum range in experiments.get_curriculum.
+    min_pole_length = 0.5
+    max_pole_length = 1.0
 
     current_pole_length = env.unwrapped.length
 

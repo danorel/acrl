@@ -1,6 +1,8 @@
 import gym
 import numpy as np
 
+from collections import deque
+
 from tqdm import tqdm
 
 import environments.mountain_car.metrics as metrics
@@ -94,7 +96,7 @@ def goal_oriented_reward_shaping():
 
     return reward_shaping
 
-def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_evaluations):
+def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_evaluations, recent_rewards):
     actions_taken = []
     adjustment_factors = []
     terminal_states = []
@@ -112,7 +114,8 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
                 total_evaluations, 
                 **{ 
                     'aar': metrics.aar(episode_rewards, episode_lengths, adjustment_factors),
-                    'mean_reward': np.mean(episode_rewards) if len(episode_rewards) else 0.0
+                    # Rolling window across evaluation blocks: a per-block list restarts empty (-> 0.0) every block.
+                    'mean_reward': np.mean(recent_rewards) if len(recent_rewards) else 0.0
                 }
             )
 
@@ -120,6 +123,10 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
         done, truncated = False, False
         total_reward = 0
         length = 0
+
+        # Difficulty is fixed within an episode: one adjustment factor per episode keeps it aligned with episode_rewards.
+        global_episode = evaluation * evaluation_interval + episode
+        adjustment_factors.append(metrics.adjustment_factor(env, global_episode, total_episodes))
 
         while not done and not truncated:
             action, props = agent.act(state, greedily=False)
@@ -132,13 +139,12 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
             total_reward += reward
             length += 1
 
-            adjustment_factor = metrics.adjustment_factor(env, episode, total_episodes)
-            adjustment_factors.append(adjustment_factor)
             actions_taken.append((action, props['is_exploratory']))
             terminal_states.append(done)
 
         episode_rewards.append(total_reward)
         episode_lengths.append(length)
+        recent_rewards.append(total_reward)
 
     stability = np.std(episode_rewards)
     aar = metrics.aar(episode_rewards, episode_lengths, adjustment_factors)
@@ -155,8 +161,9 @@ def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False
     print_interval = agent.hyperparameters['print_interval']
 
     total_evaluations = total_episodes // evaluation_interval
+    recent_rewards = deque(maxlen=evaluation_interval)
     for evaluation in tqdm(range(total_evaluations + 1)):
-        agent, aar, ses, learning_stability = train_agent(training_env, agent, curriculum, evaluation, total_evaluations)
+        agent, aar, ses, learning_stability = train_agent(training_env, agent, curriculum, evaluation, total_evaluations, recent_rewards)
         mean_reward, std_reward, total_reward, success_rate = evaluate_agent(evaluation_env, agent, use_render)
         if evaluation % print_interval == 0:
             print(f"Evaluation {evaluation} (Epsilon={round(agent.epsilon, 5) if hasattr(agent, 'epsilon') else None}):")

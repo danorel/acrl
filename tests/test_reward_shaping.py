@@ -1,3 +1,5 @@
+from collections import deque
+
 import numpy as np
 import pytest
 
@@ -40,7 +42,7 @@ def test_agent_trains_on_shaped_reward_while_curriculum_sees_raw_reward():
     def curriculum(env, evaluation, total_evaluations, **metrics):
         seen_mean_rewards.append(metrics["mean_reward"])
 
-    mountain_car.train_agent(env, agent, curriculum, evaluation=0, total_evaluations=1)
+    mountain_car.train_agent(env, agent, curriculum, evaluation=0, total_evaluations=1, recent_rewards=deque(maxlen=2))
 
     first_episode_length = 1000  # always pushing right never reaches the goal, so the wrapper truncates at 1000
     assert seen_mean_rewards[1] == pytest.approx(-first_episode_length)
