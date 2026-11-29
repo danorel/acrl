@@ -74,7 +74,8 @@ class Agent(abc.ABC):
                 'total_reward': total_reward,
                 'success_rate': success_rate
             }])
-            self.measurements = pd.concat([self.measurements, measurement], ignore_index=True)
+            # Concatenating onto the initial empty frame is deprecated in pandas (dtype inference), so start from the first row.
+            self.measurements = measurement if self.measurements.empty else pd.concat([self.measurements, measurement], ignore_index=True)
             self.writer.add_scalar('Performance/Mean_Reward', mean_reward, self.steps_count)
             self.writer.add_scalar('Performance/Std_Reward', std_reward, self.steps_count)
             self.writer.add_scalar('Performance/Total_Reward', total_reward, self.steps_count)

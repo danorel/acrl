@@ -1,7 +1,12 @@
 import argparse
+import logging
 
 import environments.atari_games.boxing.environment as boxing 
 import environments.atari_games.boxing.experiments as experiments
+
+from environments.logging_config import configure_logging
+
+logger = logging.getLogger(__name__)
 
 def main():
     parser = argparse.ArgumentParser(
@@ -13,13 +18,15 @@ def main():
     parser.add_argument('-c', '--curriculum_name', choices=['baseline', 'one-pass', 'root-p', 'hard', 'linear', 'logarithmic', 'logistic', 'mixture', 'polynomial', 'anti-curriculum', 'transfer-learning', 'teacher-learning'], default='baseline', help='Select the curriculum method')
     parser.add_argument('-p', '--use_pretrained', action='store_true', help='Flag whether use a pre-trained agent or not')
     parser.add_argument('-r', '--use_render', action='store_true', help='Flag whether render environment or not')
+    parser.add_argument('-v', '--verbose', action='store_true', help='Log a summary of every evaluation (DEBUG level)')
     parser.add_argument('-s', '--seed', type=int, default=0, help='Random seed for agent and environments')
     parser.add_argument('-e', '--episodes', type=int, help='Override total training episodes (quick runs)')
     parser.add_argument('-i', '--evaluation_interval', type=int, help='Override episodes between evaluations')
 
     args = parser.parse_args()
+    configure_logging(logging.DEBUG if args.verbose else logging.INFO)
 
-    print(f"Configuring RL agent '{args.agent_name}' and CL method '{args.curriculum_name}'")
+    logger.info("Configuring RL agent \'%s\' and CL method \'%s\'", args.agent_name, args.curriculum_name)
     boxing.seed_everything(args.seed)
     overrides = {}
     if args.episodes is not None:
@@ -30,7 +37,7 @@ def main():
     # Built after overrides: the curriculum schedule depends on total_episodes / evaluation_interval.
     curriculum = experiments.get_curriculum(agent)
 
-    print(f"Running RL agent '{args.agent_name}' via CL method '{args.curriculum_name}'")
+    logger.info("Running RL agent \'%s\' via CL method \'%s\'", args.agent_name, args.curriculum_name)
     boxing.train_evaluate(
         agent=agent,
         curriculum=curriculum, 

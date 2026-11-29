@@ -15,6 +15,7 @@ import argparse
 import contextlib
 import importlib
 import json
+import logging
 import multiprocessing
 import os
 import pathlib
@@ -30,7 +31,10 @@ import pandas as pd
 import yaml
 from tqdm import tqdm
 
+from environments.logging_config import configure_logging
+
 ROOT_DIR = pathlib.Path(__file__).resolve().parent.parent
+logger = logging.getLogger("run_experiments")
 
 ENVS = {
     "cart_pole": dict(package="environments.cart_pole", path="cart_pole"),
@@ -109,6 +113,7 @@ def run_one(env_name, agent_name, curriculum_name, seed, overrides, torch_thread
             log = stack.enter_context(open(log_file, "w"))
             stack.enter_context(contextlib.redirect_stdout(log))
             stack.enter_context(contextlib.redirect_stderr(log))
+            configure_logging(logging.DEBUG)
         # Imported inside the redirect so import-time banners (gym) land in the run log, not the terminal.
         package = ENVS[env_name]["package"]
         environment = importlib.import_module(f"{package}.environment")
@@ -166,9 +171,9 @@ def start_tensorboard(env_name, port):
                                    stdout=log, stderr=subprocess.STDOUT)
     time.sleep(3)
     if process.poll() is not None:
-        print(f"TensorBoard failed to start, see {tensorboard_log.relative_to(ROOT_DIR)}; continuing without it.")
+        logger.warning("TensorBoard failed to start, see %s; continuing without it.", tensorboard_log.relative_to(ROOT_DIR))
         return None
-    print(f"TensorBoard: http://localhost:{port}  (logdir {logdir.relative_to(ROOT_DIR)})")
+    logger.info("TensorBoard: http://localhost:%d  (logdir %s)", port, logdir.relative_to(ROOT_DIR))
     return process
 
 
@@ -208,7 +213,7 @@ def run_parallel(env_name, pending, agents, jobs, torch_threads, show_progress):
                         overall.set_postfix_str(f"last: {label} {future.result():.0f}s")
                     except Exception as error:  # keep the sweep going; report at the end
                         failures.append(cfg)
-                        tqdm.write(f"FAILED {label}: {error!r} (see {log_path(env_name, *cfg).relative_to(ROOT_DIR)})")
+                        logger.error("FAILED %s: %r (see %s)", label, error, log_path(env_name, *cfg).relative_to(ROOT_DIR))
                     overall.update()
     if manager:
         manager.shutdown()
@@ -225,8 +230,10 @@ def main():
     parser.add_argument("--overwrite", action="store_true", help="re-run configurations that already have results")
     parser.add_argument("--render", action="store_true", help="same as ui.render: true")
     parser.add_argument("--tensorboard", action="store_true", help="same as ui.tensorboard: true")
+    parser.add_argument("-v", "--verbose", action="store_true", help="with --render: log a summary of every evaluation")
     args = parser.parse_args()
 
+    configure_logging(logging.DEBUG if args.verbose else logging.INFO)
     sys.stdout.reconfigure(line_buffering=True)  # status lines show up immediately even when piped to a file
     # Treat `kill` like Ctrl+C so the finally block still stops TensorBoard.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
@@ -243,9 +250,9 @@ def main():
     configs = [(a, c, s) for a in agents for c in curricula for s in seeds]
     pending = [cfg for cfg in configs if args.overwrite or not is_done(env_name, *cfg, agents[cfg[0]])]
     mode = "foreground with game window" if ui["render"] else f"{jobs} parallel jobs"
-    print(f"{env_name}: {len(configs)} runs ({len(configs) - len(pending)} already done), {mode}")
+    logger.info("%s: %d runs (%d already done), %s", env_name, len(configs), len(configs) - len(pending), mode)
     if not ui["render"]:
-        print(f"per-run logs: logs/{env_name}/<agent>/<curriculum>__seed<k>.log")
+        logger.info("per-run logs: logs/%s/<agent>/<curriculum>__seed<k>.log", env_name)
     datasets_dir(env_name).mkdir(parents=True, exist_ok=True)
     shutil.copy(args.config, datasets_dir(env_name) / "config.yaml")  # provenance: which config produced the datasets
 
@@ -255,7 +262,7 @@ def main():
             # Game windows must be opened by a foreground process, so run sequentially in this one.
             failures = []
             for cfg in pending:
-                print(f"\n=== {run_label(*cfg)} ===")
+                logger.info("=== %s ===", run_label(*cfg))
                 run_one(env_name, *cfg, agents[cfg[0]], torch_threads=multiprocessing.cpu_count(), render=True)
         else:
             torch_threads = max(1, multiprocessing.cpu_count() // jobs)
@@ -264,14 +271,14 @@ def main():
         for agent_name in agents:
             merged = merge_runs(env_name, agent_name)
             if merged:
-                print(f"wrote {merged[0].relative_to(ROOT_DIR)} ({merged[1]} runs)")
+                logger.info("wrote %s (%d runs)", merged[0].relative_to(ROOT_DIR), merged[1])
         if failures:
             raise SystemExit(f"{len(failures)} runs failed")
         if tensorboard:
-            print(f"Sweep finished. TensorBoard is still serving http://localhost:{ui['tensorboard_port']}; Ctrl+C to stop.")
+            logger.info("Sweep finished. TensorBoard is still serving http://localhost:%d; Ctrl+C to stop.", ui['tensorboard_port'])
             tensorboard.wait()
     except KeyboardInterrupt:
-        print("\nInterrupted. Finished runs are kept; re-run the same command to resume.")
+        logger.warning("Interrupted. Finished runs are kept; re-run the same command to resume.")
     finally:
         if tensorboard:
             tensorboard.terminate()

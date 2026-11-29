@@ -45,11 +45,18 @@ python -m environments.atari_games.boxing.runner -a dqn -c baseline -s 0
 | `-i` | override episodes between evaluations |
 | `-r` | render evaluation episodes in a game window |
 | `-p` | continue from a saved checkpoint in `agents/` |
+| `-v` | verbose: log a summary of every evaluation |
 
 ### Watching progress
 
-The runner already prints a progress bar and an evaluation summary (difficulty, stability, AAR, SES, mean reward)
-every `print_interval` evaluations. Two more ways to watch an agent:
+The runner shows a progress bar over training episodes with live metrics of the latest evaluation:
+
+```text
+dqn/linear/seed0:  42% 210/510 [00:35<00:51, 5.9episode/s, difficulty=0.79, eps=0.214, eval=22/51, reward=187.3]
+```
+
+Add `-v` to also log a full summary of every evaluation (stability, AAR, SES, mean/std reward, success rate).
+Two more ways to watch an agent:
 
 - **Game window:** add `-r` to watch the evaluation episodes, e.g.
   `python -m environments.cart_pole.runner -a dqn -c linear -e 100 -r`.

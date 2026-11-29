@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
+import logging
 import pathlib
 import numpy as np
 from collections import namedtuple
@@ -9,6 +10,8 @@ import environments.mountain_car.environment as mountain_car_env
 import environments.mountain_car.rl_methods as mountain_car_rl
 
 agent_name = pathlib.Path(__file__).resolve().stem
+
+logger = logging.getLogger(__name__)
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -20,7 +23,7 @@ def add_gradient_logging(model, threshold=1e-6):
             def hook_function(grad, name=name):
                 grad_norm = grad.norm().item()
                 if grad_norm < threshold:
-                    print(f"Vanishing grad detected for {name}: {grad_norm}")
+                    logger.debug("Vanishing grad detected for %s: %s", name, grad_norm)
 
             parameter.register_hook(hook_function)
 
@@ -92,7 +95,7 @@ class PPOAgent(mountain_car_rl.Agent):
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
         self.device = device
-        print(f"Device: {self.device}")
+        logger.debug("Device: %s", self.device)
         self.hyperparameters = dict(self.DEFAULT_HYPERPARAMETERS)
         self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"

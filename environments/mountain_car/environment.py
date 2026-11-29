@@ -1,3 +1,4 @@
+import logging
 import random
 
 import gym
@@ -12,6 +13,8 @@ import environments.mountain_car.metrics as metrics
 import environments.mountain_car.rl_methods as rl_methods
 
 from env_variables import *
+
+logger = logging.getLogger(__name__)
 
 class CustomizedMountainCarEnv(gym.Wrapper):
     def __init__(self, env, max_steps=1000):
@@ -99,7 +102,7 @@ def goal_oriented_reward_shaping():
 
     return reward_shaping
 
-def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_evaluations, recent_rewards):
+def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_evaluations, recent_rewards, progress=None):
     actions_taken = []
     adjustment_factors = []
     terminal_states = []
@@ -148,6 +151,8 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
         episode_rewards.append(total_reward)
         episode_lengths.append(length)
         recent_rewards.append(total_reward)
+        if progress is not None:
+            progress.update(1)
 
     stability = np.std(episode_rewards)
     aar = metrics.aar(episode_rewards, episode_lengths, adjustment_factors)
@@ -178,19 +183,31 @@ def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False
 
     total_episodes = agent.hyperparameters['total_episodes']
     evaluation_interval = agent.hyperparameters['evaluation_interval']
+    # print_interval: evaluations between checkpoints (progress is shown live by the bar, details at DEBUG level).
     print_interval = agent.hyperparameters['print_interval']
 
     total_evaluations = total_episodes // evaluation_interval
     recent_rewards = deque(maxlen=evaluation_interval)
-    for evaluation in tqdm(range(total_evaluations + 1)):
-        agent, aar, ses, learning_stability = train_agent(training_env, agent, curriculum, evaluation, total_evaluations, recent_rewards)
+    # One bar over training episodes: an evaluation block can take minutes (Boxing), episodes keep it moving.
+    # disable=None turns the bar off when output is not a terminal (worker log files, tests).
+    progress = tqdm(total=(total_evaluations + 1) * evaluation_interval, unit="episode", disable=None,
+                    desc=f"{agent.metadata['agent_name']}/{agent.metadata['curriculum_name']}/seed{seed}")
+    for evaluation in range(total_evaluations + 1):
+        agent, aar, ses, learning_stability = train_agent(training_env, agent, curriculum, evaluation, total_evaluations, recent_rewards, progress)
         mean_reward, std_reward, total_reward, success_rate = evaluate_agent(evaluation_env, agent, use_render)
+        difficulty = training_env.unwrapped.gravity
+        epsilon = getattr(agent, 'epsilon', None)
+        progress.set_postfix(eval=f"{evaluation + 1}/{total_evaluations + 1}", reward=f"{mean_reward:.1f}", difficulty=f"{difficulty:.4g}",
+                             **({'eps': f"{epsilon:.3f}"} if epsilon is not None else {}))
+        logger.debug(
+            "Evaluation %d/%d: gravity=%.4g stability=%.3f aar=%.3f ses=%.3f mean_reward=%.3f std_reward=%.3f success_rate=%.2f epsilon=%s",
+            evaluation, total_evaluations, difficulty, learning_stability, aar, ses, mean_reward, std_reward, success_rate,
+            None if epsilon is None else round(epsilon, 5),
+        )
         if evaluation % print_interval == 0:
-            print(f"Evaluation {evaluation} (Epsilon={round(agent.epsilon, 5) if hasattr(agent, 'epsilon') else None}):")
-            print(f"\tTraining:\n \t\tGravity: {round(training_env.unwrapped.gravity, 6)}\n \t\tStability: {round(learning_stability, 3)}")
-            print(f"\tEvalution:\n \t\tAAR: {round(aar, 3)}\n \t\tSES: {round(ses, 3)}\n \t\tMean Reward: {round(mean_reward, 3)}\n \t\tStd Reward: {round(std_reward, 3)}")
             agent.serialize_agent()
-        agent.track_measurements(evaluation, training_env.unwrapped.gravity, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate)
+        agent.track_measurements(evaluation, difficulty, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate)
+    progress.close()
 
     agent.plot_measurements()
     agent.serialize_agent()
