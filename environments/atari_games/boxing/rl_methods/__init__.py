@@ -1,4 +1,5 @@
 import abc
+import time
 import pandas as pd
 import pathlib
 import matplotlib.pyplot as plt
@@ -7,19 +8,22 @@ from torch.utils.tensorboard import SummaryWriter
 ROOT_DIR = pathlib.Path().cwd()
 AGENT_DIR = ROOT_DIR / 'agents' / 'atari_games' / 'boxing'
 MEASUREMENTS_DIR = ROOT_DIR / 'measurements' / 'atari_games' / 'boxing'
+RUNS_DIR = ROOT_DIR / 'runs' / 'atari_games' / 'boxing'
 
 class Agent(abc.ABC):
     def __init__(self, agent_name, curriculum_name) -> None:
         super().__init__()
         # Agent metadata and metric collection state
-        self.writer = SummaryWriter()
+        # One TensorBoard run per experiment instead of mixing everything under ./runs.
+        self.writer = SummaryWriter(log_dir=str(RUNS_DIR / curriculum_name / agent_name / time.strftime('%Y%m%d-%H%M%S')))
         self.metadata = {
             "agent_name": agent_name,
-            "curriculum_name": curriculum_name
+            "curriculum_name": curriculum_name,
+            "seed": None,
         }
         self.hyperparameters: dict = None
         self.hyperparameter_path: str = None
-        self.measurements = pd.DataFrame(columns=['agent_name', 'evaluation', 'curriculum_name', 'aar', 'ses', 'learning_stability', 'mean_reward', 'std_reward', 'total_reward', 'success_rate'])
+        self.measurements = pd.DataFrame(columns=['agent_name', 'seed', 'evaluation', 'difficulty', 'curriculum_name', 'aar', 'ses', 'learning_stability', 'mean_reward', 'std_reward', 'total_reward', 'success_rate'])
         # Path which should serve for agents artifacts
         self.model_dir = AGENT_DIR / curriculum_name / agent_name
         self.model_dir.mkdir(parents=True, exist_ok=True)
@@ -48,10 +52,11 @@ class Agent(abc.ABC):
     def serialize_agent(self):
         pass
 
-    def track_measurements(self, evaluation, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate):
+    def track_measurements(self, evaluation, difficulty, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate):
         measurement = pd.DataFrame([{
             **self.metadata,
             'evaluation': evaluation,
+            'difficulty': difficulty,
             'aar': aar,
             'ses': ses,
             'learning_stability': learning_stability,

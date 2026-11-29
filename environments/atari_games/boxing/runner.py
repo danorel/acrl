@@ -13,10 +13,12 @@ def main():
     parser.add_argument('-c', '--curriculum_name', choices=['baseline', 'one-pass', 'root-p', 'hard', 'linear', 'logarithmic', 'logistic', 'mixture', 'polynomial', 'anti-curriculum', 'transfer-learning', 'teacher-learning'], default='baseline', help='Select the curriculum method')
     parser.add_argument('-p', '--use_pretrained', action='store_true', help='Flag whether use a pre-trained agent or not')
     parser.add_argument('-r', '--use_render', action='store_true', help='Flag whether render environment or not')
+    parser.add_argument('-s', '--seed', type=int, default=0, help='Random seed for agent and environments')
 
     args = parser.parse_args()
 
     print(f"Configuring RL agent '{args.agent_name}' and CL method '{args.curriculum_name}'")
+    boxing.seed_everything(args.seed)
     agent = experiments.get_agent(args.agent_name, args.curriculum_name, args.use_pretrained)
     curriculum = experiments.get_curriculum(agent)
 
@@ -24,7 +26,8 @@ def main():
     boxing.train_evaluate(
         agent=agent,
         curriculum=curriculum, 
-        use_render=args.use_render
+        use_render=args.use_render,
+        seed=args.seed
     )
 
 if __name__ == "__main__":

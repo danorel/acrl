@@ -1,5 +1,8 @@
+import random
+
 import gym
 import numpy as np
+import torch
 
 from collections import deque
 
@@ -121,9 +124,26 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
 
     return agent, aar, ses, stability
 
-def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False):
+def seed_everything(seed):
+    """Seed global RNGs. Call before creating the agent: network weights / Q-tables are initialized in its constructor."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    # Agents sample exploratory actions from the module-level env's action space.
+    env.action_space.seed(seed)
+
+def seed_envs(seed, *envs):
+    for offset, seeded_env in enumerate(envs):
+        # Subsequent reset() calls without a seed continue from this seeded RNG.
+        seeded_env.reset(seed=seed + offset * 10_000)
+        seeded_env.action_space.seed(seed + offset * 10_000)
+
+def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False, seed: int = 0):
     training_env = make_env()
     evaluation_env = make_env(render_mode='human' if use_render else 'rgb_array')
+
+    seed_envs(seed, training_env, evaluation_env)
+    agent.metadata['seed'] = seed
 
     total_episodes = agent.hyperparameters['total_episodes']
     evaluation_interval = agent.hyperparameters['evaluation_interval']
@@ -139,9 +159,10 @@ def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False
             print(f"\tTraining:\n \t\tFrameskip: {training_env.unwrapped._frameskip}\n \t\tStability: {round(learning_stability, 3)}")
             print(f"\tEvalution:\n \t\tAAR: {round(aar, 3)}\n \t\tSES: {round(ses, 3)}\n \t\tMean Reward: {round(mean_reward, 3)}\n \t\tStd Reward: {round(std_reward, 3)}")
             agent.serialize_agent()
-        agent.track_measurements(evaluation, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate)
+        agent.track_measurements(evaluation, training_env.unwrapped._frameskip, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate)
 
     agent.plot_measurements()
     agent.serialize_agent()
     agent.close()
-    env.close()
+    training_env.close()
+    evaluation_env.close()
