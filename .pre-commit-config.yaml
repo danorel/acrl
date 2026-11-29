@@ -3,3 +3,7 @@ repos:
     rev: v1.5.4  # Use the sha / tag you want to point at
     hooks:
     - id: autopep8
+      # Must match the project's Python: under 3.12+ autopep8 splits f-strings across lines, which is a
+      # SyntaxError on 3.11. autopep8 does not read autoproject.toml, so the line length is passed explicitly.
+      language_version: python3.11
+      args: [--in-place, --max-line-length=144]
