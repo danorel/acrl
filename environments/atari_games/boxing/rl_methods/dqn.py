@@ -6,7 +6,6 @@ import torchvision.transforms as transforms
 import pathlib
 import random
 import numpy as np
-from torch.cuda.amp import autocast, GradScaler
 from collections import deque, namedtuple
 import environments.atari_games.boxing.environment as boxing_env
 import environments.atari_games.boxing.rl_methods as boxing_rl
@@ -65,9 +64,6 @@ class DQNAgent(boxing_rl.Agent):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        self.autocast = device == 'cuda'
-        self.scaler = GradScaler()
-        print(f"Autocast gradients: {self.autocast}")
         self.hyperparameters = {
             "total_episodes": 100,
             "alpha": 0.002,
@@ -159,14 +155,8 @@ class DQNAgent(boxing_rl.Agent):
         total_loss = F.smooth_l1_loss(state_action_values, expected_state_action_values)
 
         self.optimizer.zero_grad()
-        if self.autocast:
-            with autocast():
-                self.scaler.scale(total_loss).backward()
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
-        else:
-            total_loss.backward()
-            self.optimizer.step()
+        total_loss.backward()
+        self.optimizer.step()
 
         if self.steps_count % self.hyperparameters['update_interval'] == 0:
             self.target_model.load_state_dict(self.current_model.state_dict())

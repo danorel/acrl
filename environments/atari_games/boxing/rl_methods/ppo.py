@@ -5,7 +5,6 @@ import torch.nn.functional as F
 import torchvision.transforms as transforms
 import pathlib
 import random
-from torch.cuda.amp import autocast, GradScaler
 from collections import deque, namedtuple
 import environments.atari_games.boxing.environment as boxing_env
 import environments.atari_games.boxing.rl_methods as boxing_rl
@@ -66,9 +65,6 @@ class PPOAgent(boxing_rl.Agent):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        self.autocast = device == 'cuda'
-        self.scaler = GradScaler()
-        print(f"Autocast gradients: {self.autocast}")
         self.hyperparameters = {
             "total_episodes": 50,
             "alpha": 0.002,
@@ -176,15 +172,9 @@ class PPOAgent(boxing_rl.Agent):
         total_loss = self.compute_loss(action_probs, state_values, action_batch, reward_batch, next_state_values, done_batch, log_prob_batch)
 
         self.optimizer.zero_grad()
-        if self.autocast:
-            with autocast():
-                self.scaler.scale(total_loss).backward()
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
-        else:
-            total_loss.backward()
-            torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1)
-            self.optimizer.step()
+        total_loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1)
+        self.optimizer.step()
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
             self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)

@@ -4,7 +4,6 @@ import torch.optim as optim
 import torch.nn.functional as F
 import pathlib
 import random
-from torch.cuda.amp import autocast, GradScaler
 from collections import deque, namedtuple
 import environments.mountain_car.environment as mountain_car_env
 import environments.mountain_car.rl_methods as mountain_car_rl
@@ -48,9 +47,6 @@ class PPOAgent(mountain_car_rl.Agent):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        self.autocast = device == 'cuda'
-        self.scaler = GradScaler()
-        print(f"Autocast gradients: {self.autocast}")
         self.hyperparameters = {
             "total_episodes": 250,
             "alpha": 0.001,
@@ -152,17 +148,9 @@ class PPOAgent(mountain_car_rl.Agent):
         total_loss = self.compute_loss(action_probs, state_values, action_batch, reward_batch, next_state_values, done_batch, log_prob_batch)
 
         self.optimizer.zero_grad()
-        if self.autocast:
-            with autocast():
-                self.scaler.scale(total_loss).backward()
-                self.scaler.unscale_(self.optimizer)
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
-        else:
-            total_loss.backward()
-            torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
-            self.optimizer.step()
+        total_loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
+        self.optimizer.step()
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
             self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)

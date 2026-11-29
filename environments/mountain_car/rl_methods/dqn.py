@@ -2,7 +2,6 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
-from torch.cuda.amp import autocast, GradScaler
 import pathlib
 import random
 import numpy as np
@@ -44,9 +43,6 @@ class DQNAgent(mountain_car_rl.Agent):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
-        self.autocast = device == 'cuda'
-        self.scaler = GradScaler()
-        print(f"Autocast gradients: {self.autocast}")
         self.hyperparameters = {
             "total_episodes": 500,
             "alpha": 0.0001,
@@ -122,17 +118,9 @@ class DQNAgent(mountain_car_rl.Agent):
         total_loss = F.smooth_l1_loss(state_action_values, expected_state_action_values)
 
         self.optimizer.zero_grad()
-        if self.autocast:
-            with autocast():
-                self.scaler.scale(total_loss).backward()
-                self.scaler.unscale_(self.optimizer)
-                torch.nn.utils.clip_grad_norm_(self.current_model.parameters(), 1.0)
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
-        else:
-            total_loss.backward()
-            torch.nn.utils.clip_grad_norm_(self.current_model.parameters(), 1.0)
-            self.optimizer.step()
+        total_loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.current_model.parameters(), 1.0)
+        self.optimizer.step()
 
         if self.steps_count % self.hyperparameters['train_interval'] == 0:
             self.epsilon *= self.hyperparameters['epsilon_decay']
