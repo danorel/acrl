@@ -12,18 +12,20 @@ env = gym.make('CartPole-v1', render_mode='rgb_array')
 optimal_mean_reward = 500
 
 def update_env_parameters(env, length=None, masscart=None, masspole=None, force_mag=None, gravity=None):
+    unwrapped = env.unwrapped
     if length is not None:
-        env.unwrapped.length = length
+        unwrapped.length = length
     if masscart is not None:
-        env.unwrapped.masscart = masscart
-        env.unwrapped.total_mass = masscart + env.unwrapped.masspole
+        unwrapped.masscart = masscart
     if masspole is not None:
-        env.unwrapped.masspole = masspole
-        env.unwrapped.total_mass = env.unwrapped.masscart + masspole
+        unwrapped.masspole = masspole
     if force_mag is not None:
-        env.unwrapped.force_mag = force_mag
+        unwrapped.force_mag = force_mag
     if gravity is not None:
-        env.unwrapped.gravity = gravity
+        unwrapped.gravity = gravity
+    # CartPoleEnv caches these in __init__ and step() reads them, so they must follow the base parameters.
+    unwrapped.total_mass = unwrapped.masspole + unwrapped.masscart
+    unwrapped.polemass_length = unwrapped.masspole * unwrapped.length
 
 def evaluate_agent(env, agent: rl_methods.Agent, use_render: bool = False):
     rewards_per_episode = np.array([])
