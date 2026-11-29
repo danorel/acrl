@@ -59,7 +59,7 @@ class DQNNetwork(nn.Module):
         return x
 
 class DQNAgent(boxing_rl.Agent):
-    def __init__(self, curriculum_name, use_pretrained: bool = False):
+    def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
@@ -78,6 +78,7 @@ class DQNAgent(boxing_rl.Agent):
             "update_interval": 500,
             'log_interval': 1,
         }
+        self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"
         self.current_model = DQNNetwork(boxing_env.env.action_space.n).to(self.device)
         self.target_model = DQNNetwork(boxing_env.env.action_space.n).to(self.device)

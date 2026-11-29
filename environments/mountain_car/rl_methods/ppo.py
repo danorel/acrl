@@ -71,7 +71,7 @@ class PPONetwork(nn.Module):
         return logits, values
 
 class PPOAgent(mountain_car_rl.Agent):
-    def __init__(self, curriculum_name, use_pretrained: bool = False):
+    def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
         super().__init__(agent_name, curriculum_name)
         self.device = device
         print(f"Device: {self.device}")
@@ -92,6 +92,7 @@ class PPOAgent(mountain_car_rl.Agent):
             "evaluation_interval": 10,
             'log_interval': 1,
         }
+        self.apply_hyperparameter_overrides(hyperparameters)
         self.hyperparameter_path = f"alpha-{self.hyperparameters['alpha']}_gamma-{self.hyperparameters['gamma']}_episodes-{self.hyperparameters['total_episodes']}"
         self.model = PPONetwork(mountain_car_env.env.observation_space.shape[0], mountain_car_env.env.action_space.n).to(self.device)
         if use_pretrained:

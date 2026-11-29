@@ -14,12 +14,20 @@ def main():
     parser.add_argument('-p', '--use_pretrained', action='store_true', help='Flag whether use a pre-trained agent or not')
     parser.add_argument('-r', '--use_render', action='store_true', help='Flag whether render environment or not')
     parser.add_argument('-s', '--seed', type=int, default=0, help='Random seed for agent and environments')
+    parser.add_argument('-e', '--episodes', type=int, help='Override total training episodes (quick runs)')
+    parser.add_argument('-i', '--evaluation_interval', type=int, help='Override episodes between evaluations')
 
     args = parser.parse_args()
 
     print(f"Configuring RL agent '{args.agent_name}' and CL method '{args.curriculum_name}'")
     mountain_car.seed_everything(args.seed)
-    agent = experiments.get_agent(args.agent_name, args.curriculum_name, args.use_pretrained)
+    overrides = {}
+    if args.episodes is not None:
+        overrides['total_episodes'] = args.episodes
+    if args.evaluation_interval is not None:
+        overrides['evaluation_interval'] = args.evaluation_interval
+    agent = experiments.get_agent(args.agent_name, args.curriculum_name, args.use_pretrained, overrides)
+    # Built after overrides: the curriculum schedule depends on total_episodes / evaluation_interval.
     curriculum = experiments.get_curriculum(agent)
 
     print(f"Running RL agent '{args.agent_name}' via CL method '{args.curriculum_name}'")
