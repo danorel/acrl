@@ -191,7 +191,7 @@ class PPOAgent(boxing_rl.Agent):
         self.lr_scheduler.step()
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
-                self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)
+            self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)
 
     def refresh_agent(self):
         add_gradient_logging(self.model)
