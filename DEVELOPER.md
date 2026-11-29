@@ -71,7 +71,7 @@ tests/                           pytest suite
 
 ```shell
 python -m environments.cart_pole.runner -a dqn -c linear -s 0 -e 100 -v   # -v: log every evaluation
-python -m environments.cart_pole.runner -a dqn -c linear -s 0 -e 100 -r   # -r: game window during evaluation
+python -m environments.cart_pole.runner -a dqn -c linear -s 0 -e 100 -r   # -r: watch an episode every 10% of training
 tensorboard --logdir runs/cart_pole                                       # live curves at http://localhost:6006
 ```
 

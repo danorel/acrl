@@ -43,7 +43,7 @@ ENVS = {
 }
 CURRICULA = ["baseline", "one-pass", "root-p", "hard", "linear", "logarithmic", "logistic", "mixture", "polynomial",
              "anti-curriculum", "transfer-learning", "teacher-learning"]
-UI_DEFAULTS = {"progress": True, "tensorboard": False, "tensorboard_port": 6006, "render": False}
+UI_DEFAULTS = {"progress": True, "tensorboard": False, "tensorboard_port": 6006, "render": False, "render_every": 0.1, "render_fps": 60}
 
 
 def datasets_dir(env_name):
@@ -93,7 +93,7 @@ def load_config(path):
                 jobs=config.get("jobs"), ui=ui)
 
 
-def run_one(env_name, agent_name, curriculum_name, seed, overrides, torch_threads, progress_queue=None, render=False):
+def run_one(env_name, agent_name, curriculum_name, seed, overrides, torch_threads, progress_queue=None, render=False, render_every=0.1, render_fps=60):
     """Train and evaluate one configuration; returns the run duration in seconds.
 
     In a worker process (render=False) all training output goes to the run's log file and per-evaluation
@@ -129,7 +129,8 @@ def run_one(env_name, agent_name, curriculum_name, seed, overrides, torch_thread
                 progress_queue.put((label, evaluation + 1, total, float(mean_reward), float(difficulty)))
 
             agent.track_measurements = track_and_report
-        environment.train_evaluate(agent=agent, curriculum=experiments.get_curriculum(agent), use_render=render, seed=seed)
+        environment.train_evaluate(agent=agent, curriculum=experiments.get_curriculum(agent), use_render=render, seed=seed,
+                                   render_every=render_every, render_fps=render_fps)
 
     out = run_path(env_name, agent_name, curriculum_name, seed)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -263,7 +264,8 @@ def main():
             failures = []
             for cfg in pending:
                 logger.info("=== %s ===", run_label(*cfg))
-                run_one(env_name, *cfg, agents[cfg[0]], torch_threads=multiprocessing.cpu_count(), render=True)
+                run_one(env_name, *cfg, agents[cfg[0]], torch_threads=multiprocessing.cpu_count(), render=True, render_every=ui["render_every"],
+                        render_fps=ui["render_fps"])
         else:
             torch_threads = max(1, multiprocessing.cpu_count() // jobs)
             failures = run_parallel(env_name, pending, agents, jobs, torch_threads, ui["progress"])

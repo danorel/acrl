@@ -8,3 +8,5 @@ import warnings
 with contextlib.redirect_stderr(io.StringIO()):
     import gym  # noqa: F401
 warnings.filterwarnings("ignore", message=r".*np\.bool8.*", category=DeprecationWarning)
+# The showcase window sets its own playback speed, so the env's missing render_fps is irrelevant.
+warnings.filterwarnings("ignore", message=r".*No render fps was declared.*")

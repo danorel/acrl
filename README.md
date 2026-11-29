@@ -43,7 +43,9 @@ python -m environments.atari_games.boxing.runner -a dqn -c baseline -s 0
 | `-s` | random seed (default 0) |
 | `-e` | override total training episodes, e.g. `-e 50` for a quick run |
 | `-i` | override episodes between evaluations |
-| `-r` | render evaluation episodes in a game window |
+| `-r` | watch the agent: one greedy episode in a game window at the start and every 10% of training |
+| `--render_every` | fraction of training between watched episodes (default `0.1`) |
+| `--render_fps` | playback speed of watched episodes (default 60; `0` = as fast as possible) |
 | `-p` | continue from a saved checkpoint in `agents/` |
 | `-v` | verbose: log a summary of every evaluation |
 
@@ -58,8 +60,12 @@ dqn/linear/seed0:  42% 210/510 [00:35<00:51, 5.9episode/s, difficulty=0.79, eps=
 Add `-v` to also log a full summary of every evaluation (stability, AAR, SES, mean/std reward, success rate).
 Two more ways to watch an agent:
 
-- **Game window:** add `-r` to watch the evaluation episodes, e.g.
-  `python -m environments.cart_pole.runner -a dqn -c linear -e 100 -r`.
+- **Game window:** add `-r` to watch the agent play one greedy episode at the start and after every 10% of training,
+  e.g. `python -m environments.mountain_car.runner -a dqn -c linear -e 100 -r`. An overlay shows where training is
+  (`30% of training (evaluation 6/20, episode 70/210)`), the step and the return. **Up/Down** double/halve the playback
+  speed, **0** plays as fast as possible, `--render_fps 120` sets the start speed, `--render_every 0.25` shows fewer
+  episodes. Watching uses a separate env, so it does not change training or metrics. Closing the window stops further
+  episodes while training continues.
 - **Live learning curves:** start TensorBoard in a second terminal and open http://localhost:6006:
 
   ```shell
@@ -102,7 +108,9 @@ The `ui` section of the config (or the matching CLI flag) controls what you see:
 ui:
   progress: true      # one live line per running run: evaluation k/N, reward, curriculum difficulty
   tensorboard: false  # start TensorBoard on http://localhost:6006 with live curves   (CLI: --tensorboard)
-  render: false       # game window + per-evaluation prints; runs one at a time      (CLI: --render)
+  render: false       # watch the agent in a game window every render_every of training; one run at a time (CLI: --render)
+  render_every: 0.1   # fraction of training between watched episodes
+  render_fps: 60      # playback speed (0 = max); Up/Down change it live
 ```
 
 For example, watch one configuration play: `python -m scripts.run_experiments config/cart_pole.yaml --agents dqn --curricula linear --seeds 0 --render`.

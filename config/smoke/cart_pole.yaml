@@ -6,7 +6,9 @@ jobs: 4
 ui:
   progress: true      # live line per running run: evaluation k/N, reward, curriculum difficulty
   tensorboard: false  # true: start TensorBoard (http://localhost:6006) with live learning curves
-  render: false       # true: watch evaluation episodes in a game window (runs one at a time, prints every evaluation)
+  render: false       # true: watch the agent in a game window every render_every of training (runs one at a time)
+  render_every: 0.1   # fraction of training between watched episodes
+  render_fps: 60      # playback speed (0 = max); Up/Down change it live
 curricula: [baseline, linear]
 agents:
   dqn: {total_episodes: 20, evaluation_interval: 5}

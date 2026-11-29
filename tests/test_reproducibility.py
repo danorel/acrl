@@ -35,3 +35,17 @@ def test_different_seeds_differ():
     first = _run(cart_pole, cart_pole_experiments, "q-learning", "baseline", seed=1)
     second = _run(cart_pole, cart_pole_experiments, "q-learning", "baseline", seed=2)
     assert not first["learning_stability"].equals(second["learning_stability"])
+
+
+def test_watching_the_agent_does_not_change_training_or_metrics(monkeypatch):
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")  # headless pygame window
+
+    def run(use_render):
+        cart_pole.seed_everything(5)
+        agent = cart_pole_experiments.get_agent("dqn", "linear")
+        agent.hyperparameters.update(total_episodes=6, evaluation_interval=2)
+        cart_pole.train_evaluate(agent=agent, curriculum=cart_pole_experiments.get_curriculum(agent), seed=5,
+                                 use_render=use_render, render_every=0.5, render_fps=0)
+        return agent.measurements.reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(run(use_render=False), run(use_render=True))
