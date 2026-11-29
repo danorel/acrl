@@ -20,21 +20,21 @@ def get_agent(agent_name, curriculum_name, pretrained: bool = False, hyperparame
     return AGENTS[agent_name](curriculum_name, pretrained, hyperparameters)
 
 def get_curriculum(agent: Agent, easy_gravity=0.00025, target_gravity=0.0025):
-    """Curricula start at the easy setting and end at the target task that agents are evaluated on (env default)."""
-    """Factory function to fetch the appropriate curriculum."""
+    """Build the agent's curriculum. Curricula start at the easy setting and end at the target task agents are evaluated on (env default)."""
     total_evaluations = agent.hyperparameters['total_episodes'] // agent.hyperparameters['evaluation_interval']
     curricula = {
-        'baseline': None,
-        'teacher-learning': teacher_learning.teacher_student_curriculum(easy_gravity, target_gravity, min_reward=-1000, max_reward=-110),
-        'transfer-learning': transfer_learning.transfer_learning_curriculum(easy_gravity, target_gravity, source_evaluations=total_evaluations // 2, target_evaluations=total_evaluations),
-        'root-p': pre_defined.root_p(easy_gravity, target_gravity, exponent=2),
-        'one-pass': pre_defined.one_pass(easy_gravity, target_gravity, total_evaluations),
-        'hard': self_paced.hard(easy_gravity, target_gravity, milestones=[0.25, 0.5, 0.75]),
-        'linear': self_paced.linear(easy_gravity, target_gravity),
-        'logarithmic': self_paced.logarithmic(easy_gravity, target_gravity),
-        'logistic': self_paced.logistic(easy_gravity, target_gravity),
-        'mixture': self_paced.mixture(easy_gravity, target_gravity, switch=0.5),
-        'polynomial': self_paced.polynomial(easy_gravity, target_gravity),
-        'anti-curriculum': anti_curriculum.anti_curriculum_learning(easy_gravity, target_gravity, total_evaluations)
+        'baseline': lambda: None,
+        'teacher-learning': lambda: teacher_learning.teacher_student_curriculum(easy_gravity, target_gravity, min_reward=-1000, max_reward=-110),
+        'transfer-learning': lambda: transfer_learning.transfer_learning_curriculum(easy_gravity, target_gravity, source_evaluations=total_evaluations // 2, target_evaluations=total_evaluations),
+        'root-p': lambda: pre_defined.root_p(easy_gravity, target_gravity, exponent=2),
+        'one-pass': lambda: pre_defined.one_pass(easy_gravity, target_gravity, total_evaluations),
+        'hard': lambda: self_paced.hard(easy_gravity, target_gravity, milestones=[0.25, 0.5, 0.75]),
+        'linear': lambda: self_paced.linear(easy_gravity, target_gravity),
+        'logarithmic': lambda: self_paced.logarithmic(easy_gravity, target_gravity),
+        'logistic': lambda: self_paced.logistic(easy_gravity, target_gravity),
+        'mixture': lambda: self_paced.mixture(easy_gravity, target_gravity, switch=0.5),
+        'polynomial': lambda: self_paced.polynomial(easy_gravity, target_gravity),
+        'anti-curriculum': lambda: anti_curriculum.anti_curriculum_learning(easy_gravity, target_gravity, total_evaluations)
     }
-    return curricula.get(agent.metadata['curriculum_name'], None)
+    # Lazy: build only the requested curriculum; an unknown name fails instead of silently running baseline.
+    return curricula[agent.metadata['curriculum_name']]()

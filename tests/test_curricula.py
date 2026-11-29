@@ -83,3 +83,20 @@ def test_teacher_moves_to_target_when_agent_does_well_and_back_when_it_struggles
         values.append(read_param(env))
 
     assert values[-1] == pytest.approx(target if performance == "good" else start), values
+
+
+@pytest.mark.parametrize("env_name", ENVS)
+@pytest.mark.parametrize("curriculum_name", SCHEDULED + ["anti-curriculum", "teacher-learning", "baseline"])
+def test_curricula_work_with_a_single_evaluation(env_name, curriculum_name):
+    experiments, make_env, _, _ = ENVS[env_name]
+    agent = SimpleNamespace(hyperparameters={"total_episodes": 1, "evaluation_interval": 1}, metadata={"curriculum_name": curriculum_name})
+    curriculum = experiments.get_curriculum(agent)
+    if curriculum is not None:
+        env = make_env()
+        for evaluation in range(2):
+            curriculum(env, evaluation, 1, aar=0.0, mean_reward=0.0)
+
+
+def test_unknown_curriculum_is_rejected():
+    with pytest.raises(KeyError):
+        cart_pole_experiments.get_curriculum(_stub_agent("linaer"))
