@@ -1,0 +1,14 @@
+# Pipeline check in about a minute: 2 curricula, 1 seed, tiny budget. Results are not meaningful.
+# Run: python -m scripts.run_experiments config/smoke/mountain_car.yaml --overwrite
+env: mountain_car
+seeds: [0]
+jobs: 6
+ui:
+  progress: true      # live line per running run: evaluation k/N, reward, curriculum difficulty
+  tensorboard: false  # true: start TensorBoard (http://localhost:6006) with live learning curves
+  render: false       # true: watch evaluation episodes in a game window (runs one at a time, prints every evaluation)
+curricula: [baseline, linear]
+agents:
+  dqn: {total_episodes: 4, evaluation_interval: 2}
+  ppo: {total_episodes: 10, evaluation_interval: 5}
+  q-learning: {total_episodes: 10, evaluation_interval: 5}

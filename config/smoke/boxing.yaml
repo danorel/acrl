@@ -1,0 +1,13 @@
+# Pipeline check in a few minutes: 2 curricula, 1 seed, 2 episodes. Results are not meaningful.
+# Run: python -m scripts.run_experiments config/smoke/boxing.yaml --overwrite
+env: boxing
+seeds: [0]
+jobs: 2
+ui:
+  progress: true      # live line per running run: evaluation k/N, reward, curriculum difficulty
+  tensorboard: false  # true: start TensorBoard (http://localhost:6006) with live learning curves
+  render: false       # true: watch evaluation episodes in a game window (runs one at a time, prints every evaluation)
+curricula: [baseline, linear]
+agents:
+  dqn: {total_episodes: 2, evaluation_interval: 1}
+  ppo: {total_episodes: 2, evaluation_interval: 1}
