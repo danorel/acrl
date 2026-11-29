@@ -9,12 +9,14 @@ agent_name = pathlib.Path(__file__).resolve().stem
 amount_of_bins = 30
 state_bins = [
     np.linspace(-1.2, 0.6, amount_of_bins),  # Position from -1.2 to 0.6
-    np.linspace(-0.07, 0.07, amount_of_bins) # Velocity from -0.07 to 0.07
+    np.linspace(-0.07, 0.07, amount_of_bins)  # Velocity from -0.07 to 0.07
 ]
+
 
 def get_discrete_state(state):
     index = [np.digitize(val, bins) - 1 for val, bins in zip(state, state_bins)]
     return tuple(index)
+
 
 class QLearningAgent(mountain_car_rl.Agent):
     DEFAULT_HYPERPARAMETERS = {
@@ -27,7 +29,7 @@ class QLearningAgent(mountain_car_rl.Agent):
         "print_interval": 10,
         "evaluation_interval": 30,
         "train_interval": 10,
-        "log_interval": 1,
+        "log_interval": 1000,
     }
 
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
@@ -52,7 +54,7 @@ class QLearningAgent(mountain_car_rl.Agent):
             else:
                 action = np.argmax(self.q_table[get_discrete_state(state)])
         return action, dict(log_prob=None, is_exploratory=is_exploratory)
-    
+
     def train(self, prev_state, action, reward, next_state, done, log_prob, truncated=False):
         self.steps_count += 1
 
@@ -76,7 +78,7 @@ class QLearningAgent(mountain_car_rl.Agent):
             self.epsilon = max(self.hyperparameters['minimum_epsilon'], self.epsilon)
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
-            self.writer.add_scalar('Loss/TD_Error', float(td_target - current_q_value), self.steps_count)
+            self.writer.add_scalar('4_loss/td_error', float(td_target - current_q_value), self.steps_count)
 
     def refresh_agent(self):
         states = tuple(len(bins) + 1 for bins in state_bins)

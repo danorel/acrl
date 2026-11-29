@@ -36,6 +36,7 @@ environments/<env>/              cart_pole, mountain_car, atari_games/boxing
     rl_methods/                  agents (DEFAULT_HYPERPARAMETERS on each class)
     cl_methods/                  curriculum schedules
 environments/logging_config.py   logging through tqdm.write (log lines don't break progress bars)
+environments/tensorboard_logging.py  one TensorBoard layout: runs/<env>/<agent>/<curriculum>/seed<k>, sections 1_eval..4_loss
 scripts/run_experiments.py       YAML-driven sweeps -> datasets/
 config/                          sweep configs; config/smoke/ for quick pipeline checks
 analysis/                        statistics, figures and result tables used by the notebooks and README
@@ -73,6 +74,7 @@ tests/                           pytest suite
 python -m environments.cart_pole.runner -a dqn -c linear -s 0 -e 100 -v   # -v: log every evaluation
 python -m environments.cart_pole.runner -a dqn -c linear -s 0 -e 100 -r   # -r: watch an episode every 10% of training
 tensorboard --logdir runs/cart_pole                                       # live curves at http://localhost:6006
+python -m scripts.rebuild_tensorboard                                     # recreate runs/ from datasets/ (standard layout)
 ```
 
 ### Sweeps (the datasets behind the results)

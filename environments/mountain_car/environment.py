@@ -198,6 +198,7 @@ def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False
 
     seed_envs(seed, training_env, evaluation_env, *([showcase_env] if showcase_env is not None else []))
     agent.metadata['seed'] = seed
+    agent.start_logging(seed)
 
     total_episodes = agent.hyperparameters['total_episodes']
     evaluation_interval = agent.hyperparameters['evaluation_interval']
@@ -234,7 +235,8 @@ def train_evaluate(agent: rl_methods.Agent, curriculum, use_render: bool = False
                 logger.info("Showcase at %.0f%% of training: return %.1f", 100 * evaluation / max(total_evaluations, 1), shown)
         if evaluation % print_interval == 0:
             agent.serialize_agent()
-        agent.track_measurements(evaluation, difficulty, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate)
+        agent.track_measurements(evaluation, difficulty, aar, ses, learning_stability, mean_reward, std_reward, total_reward, success_rate,
+                                 train_return=float(np.mean(recent_rewards)))
     progress.close()
 
     agent.plot_measurements()

@@ -17,6 +17,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 Transition = namedtuple('Transition', ('state', 'action', 'reward', 'next_state', 'done', 'truncated', 'log_prob'))
 
+
 def add_gradient_logging(model, threshold=1e-6):
     for name, parameter in model.named_parameters():
         if parameter.requires_grad:
@@ -26,6 +27,7 @@ def add_gradient_logging(model, threshold=1e-6):
                     logger.debug("Vanishing grad detected for %s: %s", name, grad_norm)
 
             parameter.register_hook(hook_function)
+
 
 def compute_gae(rewards, values, next_values, dones, episode_ends, gamma, gae_lambda):
     """Generalized Advantage Estimation over a rollout stored in collection order.
@@ -42,10 +44,12 @@ def compute_gae(rewards, values, next_values, dones, episode_ends, gamma, gae_la
     returns = advantages + values
     return advantages, returns
 
+
 def layer_init(layer, std=np.sqrt(2), bias=0.0):
     nn.init.orthogonal_(layer.weight, std)
     nn.init.constant_(layer.bias, bias)
     return layer
+
 
 class PPONetwork(nn.Module):
     """Separate tanh actor and critic with orthogonal init, as in CleanRL.
@@ -72,6 +76,7 @@ class PPONetwork(nn.Module):
         logits = self.actor(state)
         values = self.critic(state).squeeze(-1)
         return logits, values
+
 
 class PPOAgent(mountain_car_rl.Agent):
     # Defaults follow CleanRL's PPO for classic control (Huang et al., 2022).
@@ -162,7 +167,8 @@ class PPOAgent(mountain_car_rl.Agent):
 
                 ratios = torch.exp(new_log_probs - old_log_prob_batch[index])
                 surr1 = ratios * minibatch_advantages
-                surr2 = torch.clamp(ratios, 1.0 - self.hyperparameters['clip_epsilon'], 1.0 + self.hyperparameters['clip_epsilon']) * minibatch_advantages
+                surr2 = torch.clamp(ratios, 1.0 - self.hyperparameters['clip_epsilon'],
+                                    1.0 + self.hyperparameters['clip_epsilon']) * minibatch_advantages
                 policy_loss = -torch.min(surr1, surr2).mean()
                 value_loss = F.mse_loss(new_values, returns[index])
                 entropy = dist.entropy().mean()
@@ -176,10 +182,10 @@ class PPOAgent(mountain_car_rl.Agent):
 
         self.updates_count += 1
         if self.updates_count % self.hyperparameters['log_interval'] == 0:
-            self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)
-            self.writer.add_scalar('Loss/policy', policy_loss.item(), self.steps_count)
-            self.writer.add_scalar('Loss/value', value_loss.item(), self.steps_count)
-            self.writer.add_scalar('Loss/entropy', entropy.item(), self.steps_count)
+            self.writer.add_scalar('4_loss/total', total_loss.item(), self.steps_count)
+            self.writer.add_scalar('4_loss/policy', policy_loss.item(), self.steps_count)
+            self.writer.add_scalar('4_loss/value', value_loss.item(), self.steps_count)
+            self.writer.add_scalar('4_loss/entropy', entropy.item(), self.steps_count)
 
     def refresh_agent(self):
         add_gradient_logging(self.model)

@@ -18,6 +18,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 Transition = namedtuple('Transition', ('state', 'action', 'reward', 'next_state', 'done'))
 
+
 def add_gradient_logging(model, threshold=1e-6):
     for name, parameter in model.named_parameters():
         if parameter.requires_grad:
@@ -28,18 +29,20 @@ def add_gradient_logging(model, threshold=1e-6):
 
             parameter.register_hook(hook_function)
 
+
 class DQNNetwork(nn.Module):
     def __init__(self, state_size, action_size, hidden_size=32):
         super(DQNNetwork, self).__init__()
         self.fc1 = nn.Linear(state_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, hidden_size)
         self.fc3 = nn.Linear(hidden_size, action_size)
-    
+
     def forward(self, state):
         x = F.relu(self.fc1(state))
         x = F.relu(self.fc2(x))
         x = self.fc3(x)
         return x
+
 
 class DQNAgent(cart_pole_rl.Agent):
     DEFAULT_HYPERPARAMETERS = {
@@ -55,7 +58,7 @@ class DQNAgent(cart_pole_rl.Agent):
         "evaluation_interval": 50,
         'train_interval': 10,
         "update_interval": 500,
-        'log_interval': 1,
+        'log_interval': 100,
     }
 
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
@@ -74,7 +77,7 @@ class DQNAgent(cart_pole_rl.Agent):
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.current_model.parameters(), lr=self.hyperparameters['alpha'])
         self.epsilon = self.hyperparameters['initial_epsilon']
-    
+
     def act(self, state, greedily: bool = False):
         is_exploratory = False
 
@@ -103,7 +106,7 @@ class DQNAgent(cart_pole_rl.Agent):
         self.replay_buffer.append(Transition(prev_state, action, reward, next_state, done))
         if len(self.replay_buffer) < self.hyperparameters['batch_size']:
             return
-        
+
         transitions = random.sample(self.replay_buffer, self.hyperparameters['batch_size'])
         states, actions, rewards, next_states, dones = zip(*transitions)
 
@@ -135,7 +138,7 @@ class DQNAgent(cart_pole_rl.Agent):
             self.target_model.load_state_dict(self.current_model.state_dict())
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
-            self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)
+            self.writer.add_scalar('4_loss/td_loss', total_loss.item(), self.steps_count)
 
     def refresh_agent(self):
         self.target_model.load_state_dict(self.current_model.state_dict())

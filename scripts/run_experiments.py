@@ -125,8 +125,8 @@ def run_one(env_name, agent_name, curriculum_name, seed, overrides, torch_thread
             total = agent.hyperparameters["total_episodes"] // agent.hyperparameters["evaluation_interval"] + 1
             track_measurements = agent.track_measurements
 
-            def track_and_report(evaluation, difficulty, aar, ses, learning_stability, mean_reward, *rest):
-                track_measurements(evaluation, difficulty, aar, ses, learning_stability, mean_reward, *rest)
+            def track_and_report(evaluation, difficulty, aar, ses, learning_stability, mean_reward, *rest, **kwargs):
+                track_measurements(evaluation, difficulty, aar, ses, learning_stability, mean_reward, *rest, **kwargs)
                 progress_queue.put((label, evaluation + 1, total, float(mean_reward), float(difficulty)))
 
             agent.track_measurements = track_and_report

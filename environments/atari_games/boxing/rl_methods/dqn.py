@@ -18,6 +18,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.ba
 
 Transition = namedtuple('Transition', ('state', 'action', 'reward', 'next_state', 'done'))
 
+
 def add_gradient_logging(model, threshold=1e-6):
     for name, parameter in model.named_parameters():
         if parameter.requires_grad:
@@ -28,8 +29,9 @@ def add_gradient_logging(model, threshold=1e-6):
 
             parameter.register_hook(hook_function)
 
+
 class DQNNetwork(nn.Module):
-    def __init__(self, action_size, hidden_size = 64):
+    def __init__(self, action_size, hidden_size=64):
         super(DQNNetwork, self).__init__()
         self.conv1 = nn.Conv2d(boxing_env.FRAME_STACK, 24, kernel_size=5, stride=2)
         self.conv2 = nn.Conv2d(24, 32, kernel_size=3, stride=1)
@@ -46,12 +48,12 @@ class DQNNetwork(nn.Module):
         w = conv2d_output_size(w, kernel_size=3, stride=1)
         h = conv2d_output_size(h, kernel_size=2, stride=1)
         w = conv2d_output_size(w, kernel_size=2, stride=1)
-        
+
         linear_input_size = h * w * 32
 
         self.fc1 = nn.Linear(linear_input_size, hidden_size)
         self.fc2 = nn.Linear(hidden_size, action_size)
-    
+
     def forward(self, state):
         x = F.relu(self.conv1(state))
         x = F.relu(self.conv2(x))
@@ -60,6 +62,7 @@ class DQNNetwork(nn.Module):
         x = F.relu(self.fc1(x))
         x = self.fc2(x)
         return x
+
 
 class DQNAgent(boxing_rl.Agent):
     DEFAULT_HYPERPARAMETERS = {
@@ -75,7 +78,7 @@ class DQNAgent(boxing_rl.Agent):
         "evaluation_interval": 5,
         'train_interval': 4,
         "update_interval": 500,
-        'log_interval': 1,
+        'log_interval': 100,
     }
 
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
@@ -153,7 +156,7 @@ class DQNAgent(boxing_rl.Agent):
                 next_state_values[non_final_mask] = self.target_model(next_state_batch).max(1)[0].detach()
 
         expected_state_action_values = (next_state_values * self.hyperparameters['gamma']) + reward_batch
-        
+
         total_loss = F.smooth_l1_loss(state_action_values, expected_state_action_values)
 
         self.optimizer.zero_grad()
@@ -164,7 +167,7 @@ class DQNAgent(boxing_rl.Agent):
             self.target_model.load_state_dict(self.current_model.state_dict())
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
-            self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)
+            self.writer.add_scalar('4_loss/td_loss', total_loss.item(), self.steps_count)
 
     def refresh_agent(self):
         self.target_model.load_state_dict(self.current_model.state_dict())

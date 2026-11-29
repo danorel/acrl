@@ -14,12 +14,14 @@ state_bins = [
     np.linspace(-4, 4, amount_of_bins)
 ]
 
+
 def get_discrete_state(state):
     state_index = [
         np.digitize(state[i], state_bins[i]) - 1
         for i in range(len(cart_pole_env.env.observation_space.high))
     ]
     return tuple(state_index)
+
 
 class QLearningAgent(cart_pole_rl.Agent):
     DEFAULT_HYPERPARAMETERS = {
@@ -32,7 +34,7 @@ class QLearningAgent(cart_pole_rl.Agent):
         "print_interval": 250,
         "evaluation_interval": 10,
         "train_interval": 10,
-        'log_interval': 1,
+        'log_interval': 1000,
     }
 
     def __init__(self, curriculum_name, use_pretrained: bool = False, hyperparameters: dict = None):
@@ -57,7 +59,7 @@ class QLearningAgent(cart_pole_rl.Agent):
             else:
                 action = np.argmax(self.q_table[get_discrete_state(state)])
         return action, is_exploratory
-    
+
     def train(self, prev_state, action, reward, next_state, done):
         self.steps_count += 1
 
@@ -81,7 +83,7 @@ class QLearningAgent(cart_pole_rl.Agent):
             self.epsilon = max(self.hyperparameters['minimum_epsilon'], self.epsilon)
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
-            self.writer.add_scalar('Loss/TD_Error', float(td_target - current_q_value), self.steps_count)
+            self.writer.add_scalar('4_loss/td_error', float(td_target - current_q_value), self.steps_count)
 
     def refresh_agent(self):
         states = tuple(len(bins) + 1 for bins in state_bins)
