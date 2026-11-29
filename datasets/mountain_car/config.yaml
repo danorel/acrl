@@ -1,0 +1,24 @@
+# MountainCar sweep: every curriculum x seed for all three agents.
+# Run: python -m scripts.run_experiments config/mountain_car.yaml
+#
+# DQN is the slowest agent here (~2k env steps/s, episodes up to 1000 steps), so its budget is reduced
+# from the default 500 episodes. PPO and Q-learning keep their defaults (Q-learning halved).
+# Rough wall time with 5 jobs on an M-series Mac (from measured throughput): ~1-1.5 h for the whole sweep.
+env: mountain_car
+seeds: [0, 1, 2]
+jobs: 5
+ui:
+  progress: true      # live line per running run: evaluation k/N, reward, curriculum difficulty
+  tensorboard: false  # true: start TensorBoard (http://localhost:6006) with live learning curves
+  render: false       # true: watch evaluation episodes in a game window (runs one at a time, prints every evaluation)
+curricula: all
+agents:
+  dqn:
+    total_episodes: 200
+    evaluation_interval: 10
+  ppo:
+    total_episodes: 250
+    evaluation_interval: 10
+  q-learning:
+    total_episodes: 1500
+    evaluation_interval: 30

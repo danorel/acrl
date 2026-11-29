@@ -18,9 +18,17 @@ Curricula: `baseline` (no curriculum), `one-pass`, `root-p`, `hard`, `linear`, `
 `polynomial`, `anti-curriculum` (target → easy), `transfer-learning`, `teacher-learning`.
 Every curriculum ends on the target task, and agents are always evaluated on the target task (the env default).
 
-**Findings.** At the budgets that fit on a laptop, no curriculum beats the baseline with statistical confidence on
-CartPole. Seed-to-seed variance, especially vanilla DQN's instability, is larger than any curriculum effect.
-Details, MountainCar and Boxing are in [Results](#results).
+**Findings.** Whether a curriculum helps depends on the agent and on what the easy tasks teach:
+
+- **CartPole:** no detectable effect. Seed-to-seed variance, especially vanilla DQN's instability, is larger than any
+  curriculum effect at these budgets.
+- **MountainCar, Q-learning:** 4 of 11 curricula reach a significantly better final return (up to +29 over the
+  baseline), but most learn more slowly on the target task while they train on easier ones.
+- **MountainCar, PPO:** 8 of 11 curricula are significantly **worse**. At gravity ≤ 0.001, the easy first third of the
+  curriculum, "always push right" already solves the task, so the easy tasks teach a strategy that fails on the target
+  task. PPO commits to it, while ε-greedy agents keep exploring.
+
+Details and Boxing are in [Results](#results).
 
 **What the code base shows:**
 
@@ -69,7 +77,24 @@ baseline, not that the two are equal.
 - Before concluding that curricula do not help here, the next steps are more seeds (5-10), longer budgets, and a more
   stable DQN (e.g. Double DQN, lower learning rate).
 
-**MountainCar** and **Boxing**: sweeps not finished yet. Regenerate the tables with `python -m analysis.report --readme`.
+**MountainCar** (`config/mountain_car.yaml`: DQN 200, PPO 250, Q-learning 1500 episodes, 3 seeds):
+
+- **The easy end of the curriculum teaches the wrong skill.** The engine force is 0.001. With gravity ≤ 0.001 (the first
+  third of the 0.00025 → 0.0025 range), always pushing right reaches the goal in under 70 steps. At the target gravity
+  0.0025 it never does, and the car has to swing back and forth to build momentum.
+- **PPO:** 8 of 11 curricula are significantly worse than the baseline. Most of them never leave −1000 on the target task.
+  The three that cope (root-p, logarithmic, transfer-learning) move to hard gravity early. Anti-curriculum shows the
+  mechanism directly: PPO reaches about −600 on the target task while training on it, then falls back to −1000 once the
+  curriculum moves to the easy tasks.
+- **Q-learning:** mixture (+29 ± 7), logarithmic, polynomial and hard have a significantly better final return than the
+  baseline (−188). However, most curricula have a lower AUC because evaluation on the target task suffers while the
+  agent trains on easier gravity: better final policy, slower learning on the target.
+- **DQN:** no significant differences. Gradual schedules (one-pass, linear, mixture) have the highest means, but
+  outcomes are bimodal per seed (solved or not), so 3 seeds cannot separate them.
+
+![MountainCar PPO: most curricula never leave -1000 on the target task](docs/images/mountain_car_ppo_curves.png)
+
+**Boxing**: sweep in progress (1 seed). Regenerate the tables with `python -m analysis.report --readme`.
 
 ![CartPole: final return of each curriculum minus the baseline, per agent](docs/images/cart_pole_delta_final_return.png)
 
@@ -116,7 +141,62 @@ Final return clearly better than baseline: none; clearly worse: none.
 
 ### MountainCar
 
-No results yet: run `python -m scripts.run_experiments config/mountain_car.yaml`, then `python -m analysis.report --readme`.
+**dqn** (200 training episodes, 3 seeds, threshold -110)
+
+| curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
+|---|---|---|---|---|---|---|
+| one-pass | -216.2 ± 221.8 | +209.0 ± 907.1 | no clear difference | -403.7 ± 392.0 | +117.7 ± 392.3 | 1/3 |
+| linear | -304.3 ± 406.8 | +120.8 ± 828.2 | no clear difference | -439.5 ± 405.5 | +81.9 ± 396.5 | 1/3 |
+| mixture | -327.3 ± 216.3 | +97.9 ± 909.2 | no clear difference | -481.2 ± 406.4 | +40.2 ± 396.9 | 1/3 |
+| teacher-learning | -369.7 ± 957.4 | +55.4 ± 872.9 | no clear difference | -483.2 ± 429.6 | +38.2 ± 405.3 | 0/3 |
+| transfer-learning | -402.5 ± 640.2 | +22.7 ± 789.5 | no clear difference | -473.6 ± 96.6 | +47.8 ± 437.1 | 0/3 |
+| polynomial | -405.3 ± 242.5 | +19.9 ± 898.7 | no clear difference | -611.1 ± 214.6 | -89.8 ± 388.0 | 1/3 |
+| **baseline** | -425.2 ± 956.0 | – | – | -521.4 ± 456.9 | – | 0/3 |
+| hard | -448.4 ± 346.5 | -23.2 ± 853.8 | no clear difference | -573.1 ± 260.2 | -51.7 ± 378.0 | 0/3 |
+| logistic | -521.4 ± 674.8 | -96.2 ± 792.1 | no clear difference | -642.8 ± 330.0 | -121.4 ± 379.4 | 0/3 |
+| anti-curriculum | -617.7 ± 1071.8 | -192.6 ± 931.8 | no clear difference | -578.2 ± 611.8 | -56.8 ± 510.0 | 0/3 |
+| logarithmic | -628.5 ± 597.1 | -203.3 ± 788.6 | no clear difference | -577.1 ± 61.1 | -55.7 ± 448.6 | 0/3 |
+| root-p | -777.4 ± 229.6 | -352.2 ± 904.0 | no clear difference | -621.6 ± 80.0 | -100.2 ± 443.0 | 0/3 |
+
+Final return clearly better than baseline: none; clearly worse: none.
+
+**ppo** (250 training episodes, 3 seeds, threshold -110)
+
+| curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
+|---|---|---|---|---|---|---|
+| root-p | -207.3 ± 142.0 | +167.6 ± 581.7 | no clear difference | -652.7 ± 297.0 | +7.5 ± 340.8 | 0/3 |
+| transfer-learning | -326.1 ± 527.7 | +48.8 ± 526.9 | no clear difference | -725.9 ± 363.8 | -65.8 ± 356.0 | 0/3 |
+| logarithmic | -345.9 ± 408.4 | +29.0 ± 506.1 | no clear difference | -632.3 ± 269.1 | +27.8 ± 338.6 | 0/3 |
+| **baseline** | -374.9 ± 613.0 | – | – | -660.2 ± 410.3 | – | 0/3 |
+| one-pass | -956.2 ± 188.7 | -581.2 ± 562.1 | worse | -989.9 ± 43.5 | -329.7 ± 405.5 | 0/3 |
+| hard | -967.0 ± 122.7 | -592.1 ± 589.0 | worse | -992.4 ± 28.3 | -332.2 ± 408.3 | 0/3 |
+| anti-curriculum | -1000.0 ± 0.0 | -625.1 ± 613.0 | worse | -944.1 ± 181.7 | -283.9 ± 352.6 | 0/3 |
+| linear | -1000.0 ± 0.0 | -625.1 ± 613.0 | worse | -1000.0 ± 0.0 | -339.8 ± 410.3 | 0/3 |
+| logistic | -1000.0 ± 0.0 | -625.1 ± 613.0 | worse | -1000.0 ± 0.0 | -339.8 ± 410.3 | 0/3 |
+| mixture | -1000.0 ± 0.0 | -625.1 ± 613.0 | worse | -1000.0 ± 0.0 | -339.8 ± 410.3 | 0/3 |
+| polynomial | -1000.0 ± 0.0 | -625.1 ± 613.0 | worse | -1000.0 ± 0.0 | -339.8 ± 410.3 | 0/3 |
+| teacher-learning | -1000.0 ± 0.0 | -625.1 ± 613.0 | worse | -1000.0 ± 0.0 | -339.8 ± 410.3 | 0/3 |
+
+Final return clearly better than baseline: none; clearly worse: one-pass, hard, anti-curriculum, linear, logistic, mixture, polynomial, teacher-learning.
+
+**q_learning** (1500 training episodes, 3 seeds, threshold -110)
+
+| curriculum | final return | Δ final vs baseline | final verdict | AUC | Δ AUC vs baseline | seeds reaching threshold |
+|---|---|---|---|---|---|---|
+| mixture | -158.4 ± 8.0 | +29.1 ± 6.7 | better | -412.1 ± 61.7 | -198.2 ± 51.1 | 0/3 |
+| teacher-learning | -162.6 ± 47.4 | +24.9 ± 46.7 | no clear difference | -204.9 ± 67.9 | +8.9 ± 56.8 | 0/3 |
+| anti-curriculum | -168.1 ± 57.1 | +19.4 ± 56.5 | no clear difference | -198.0 ± 15.1 | +15.9 ± 29.5 | 0/3 |
+| linear | -171.2 ± 20.3 | +16.3 ± 18.8 | no clear difference | -417.3 ± 67.4 | -203.5 ± 56.3 | 0/3 |
+| logarithmic | -172.4 ± 8.8 | +15.1 ± 7.3 | better | -228.9 ± 12.2 | -15.0 ± 30.7 | 0/3 |
+| polynomial | -172.7 ± 6.2 | +14.8 ± 5.5 | better | -620.2 ± 45.6 | -406.3 ± 38.1 | 0/3 |
+| transfer-learning | -172.9 ± 18.6 | +14.6 ± 17.0 | no clear difference | -297.6 ± 18.4 | -83.8 ± 28.5 | 0/3 |
+| one-pass | -173.2 ± 19.3 | +14.3 ± 17.7 | no clear difference | -415.9 ± 44.7 | -202.1 ± 37.4 | 0/3 |
+| root-p | -176.8 ± 13.0 | +10.7 ± 11.1 | no clear difference | -250.0 ± 13.8 | -36.2 ± 30.1 | 0/3 |
+| hard | -181.8 ± 5.8 | +5.7 ± 5.3 | better | -433.9 ± 73.2 | -220.0 ± 62.2 | 0/3 |
+| **baseline** | -187.5 ± 5.9 | – | – | -213.9 ± 34.3 | – | 0/3 |
+| logistic | -193.0 ± 24.5 | -5.5 ± 23.1 | no clear difference | -548.7 ± 42.7 | -334.8 ± 36.1 | 0/3 |
+
+Final return clearly better than baseline: mixture, logarithmic, polynomial, hard; clearly worse: none.
 
 ### Boxing
 
