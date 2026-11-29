@@ -61,24 +61,24 @@ class QLearningAgent(cart_pole_rl.Agent):
         prev_state_idx = get_discrete_state(prev_state)
         next_state_idx = get_discrete_state(next_state)
 
-        current_q_value = self.q_table[prev_state_idx, action]
+        # State index is a tuple: append the action to address a single cell.
+        # `q_table[state_idx, action]` would fancy-index axis 0 by the tuple and select a whole slab.
+        q_index = prev_state_idx + (action,)
+        current_q_value = self.q_table[q_index]
         max_next_q_value = np.max(self.q_table[next_state_idx])
 
-        new_q_value = (1 - self.hyperparameters['alpha']) * current_q_value + self.hyperparameters['alpha'] * (
-            reward + self.hyperparameters['gamma'] * max_next_q_value)
+        # `done` means the episode terminated (not truncated): no future return to bootstrap from.
+        td_target = reward + self.hyperparameters['gamma'] * max_next_q_value * (1 - done)
+        new_q_value = (1 - self.hyperparameters['alpha']) * current_q_value + self.hyperparameters['alpha'] * td_target
 
-        self.q_table[prev_state_idx, action] = new_q_value
+        self.q_table[q_index] = new_q_value
 
         if self.steps_count % self.hyperparameters['train_interval'] == 0:
             self.epsilon *= self.hyperparameters['epsilon_decay']
             self.epsilon = max(self.hyperparameters['minimum_epsilon'], self.epsilon)
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
-            td_error = new_q_value - current_q_value
-            td_error_mean = td_error.mean().item()
-            self.writer.add_scalar('Loss/TD_Error_Mean', td_error_mean, self.steps_count)
-            td_error_sum = td_error.sum().item()
-            self.writer.add_scalar('Loss/TD_Error_Sum', td_error_sum, self.steps_count)
+            self.writer.add_scalar('Loss/TD_Error', float(td_target - current_q_value), self.steps_count)
 
     def refresh_agent(self):
         states = tuple(len(bins) + 1 for bins in state_bins)
@@ -87,7 +87,7 @@ class QLearningAgent(cart_pole_rl.Agent):
 
     def deserialize_agent(self):
         model_path = self.model_dir / f'{self.hyperparameter_path}.pt'
-        self.q_table = torch.load(model_path, map_location=self.device)
+        self.q_table = torch.load(model_path)
 
     def serialize_agent(self):
         model_path = self.model_dir / f'{self.hyperparameter_path}.pt'
