@@ -1,0 +1,21 @@
+{
+  "overrides": {
+    "total_episodes": 200,
+    "evaluation_interval": 10
+  },
+  "hyperparameters": {
+    "total_episodes": 200,
+    "alpha": 0.0001,
+    "gamma": 0.99,
+    "replay_buffer_size": 10000,
+    "batch_size": 128,
+    "initial_epsilon": 1.0,
+    "minimum_epsilon": 0.01,
+    "epsilon_decay": 0.9999,
+    "update_interval": 250,
+    "print_interval": 10,
+    "evaluation_interval": 10,
+    "train_interval": 5,
+    "log_interval": 1
+  }
+}

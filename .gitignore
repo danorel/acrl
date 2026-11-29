@@ -176,6 +176,6 @@ poetry.toml
 # Custom artifacts
 agents
 figures
-runs
+/runs
 logs
 archive
