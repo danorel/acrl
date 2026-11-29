@@ -72,7 +72,6 @@ class PPOAgent(mountain_car_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.model.parameters(), lr=self.hyperparameters['alpha'])
-        self.lr_scheduler = optim.lr_scheduler.ExponentialLR(self.optimizer, gamma=1e-4)
 
     def preprocess_single(self, state):
         return torch.tensor(state, dtype=torch.float32).to(self.device)
@@ -164,8 +163,6 @@ class PPOAgent(mountain_car_rl.Agent):
             total_loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
             self.optimizer.step()
-
-        self.lr_scheduler.step() 
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
             self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)

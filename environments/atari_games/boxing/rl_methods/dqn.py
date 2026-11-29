@@ -7,7 +7,6 @@ import pathlib
 import random
 import numpy as np
 from torch.cuda.amp import autocast, GradScaler
-from torch.optim.lr_scheduler import ExponentialLR
 from collections import deque, namedtuple
 import environments.atari_games.boxing.environment as boxing_env
 import environments.atari_games.boxing.rl_methods as boxing_rl
@@ -93,7 +92,6 @@ class DQNAgent(boxing_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.current_model.parameters(), lr=self.hyperparameters['alpha'])
-        self.lr_scheduler = ExponentialLR(self.optimizer, gamma=0.995)
         self.transform = transforms.Compose([
             transforms.ToPILImage(),
             transforms.Grayscale(num_output_channels=1),
@@ -169,8 +167,6 @@ class DQNAgent(boxing_rl.Agent):
         else:
             total_loss.backward()
             self.optimizer.step()
-
-        self.lr_scheduler.step()
 
         if self.steps_count % self.hyperparameters['update_interval'] == 0:
             self.target_model.load_state_dict(self.current_model.state_dict())

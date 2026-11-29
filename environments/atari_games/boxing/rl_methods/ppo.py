@@ -6,7 +6,6 @@ import torchvision.transforms as transforms
 import pathlib
 import random
 from torch.cuda.amp import autocast, GradScaler
-from torch.optim.lr_scheduler import ExponentialLR
 from collections import deque, namedtuple
 import environments.atari_games.boxing.environment as boxing_env
 import environments.atari_games.boxing.rl_methods as boxing_rl
@@ -91,7 +90,6 @@ class PPOAgent(boxing_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.model.parameters(), lr=self.hyperparameters['alpha'])
-        self.lr_scheduler = ExponentialLR(self.optimizer, gamma=0.995)
         self.transform = transforms.Compose([
             transforms.ToPILImage(),
             transforms.Grayscale(num_output_channels=1),
@@ -187,8 +185,6 @@ class PPOAgent(boxing_rl.Agent):
             total_loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1)
             self.optimizer.step()
-
-        self.lr_scheduler.step()
 
         if self.steps_count % self.hyperparameters['log_interval'] == 0:
             self.writer.add_scalar('Loss/loss', total_loss.item(), self.steps_count)

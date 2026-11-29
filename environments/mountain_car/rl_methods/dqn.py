@@ -71,7 +71,6 @@ class DQNAgent(mountain_car_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.current_model.parameters(), lr=self.hyperparameters['alpha'])
-        self.lr_scheduler = optim.lr_scheduler.ExponentialLR(self.optimizer, gamma=1e-4)
         self.epsilon = self.hyperparameters['initial_epsilon']
     
     def act(self, state, greedily: bool = False):
@@ -134,8 +133,6 @@ class DQNAgent(mountain_car_rl.Agent):
             total_loss.backward()
             torch.nn.utils.clip_grad_norm_(self.current_model.parameters(), 1.0)
             self.optimizer.step()
-
-        self.lr_scheduler.step()
 
         if self.steps_count % self.hyperparameters['train_interval'] == 0:
             self.epsilon *= self.hyperparameters['epsilon_decay']

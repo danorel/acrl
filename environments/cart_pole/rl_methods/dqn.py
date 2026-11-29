@@ -3,7 +3,6 @@ import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
 from torch.cuda.amp import autocast, GradScaler
-from torch.optim.lr_scheduler import ExponentialLR
 import pathlib
 import random
 import numpy as np
@@ -72,7 +71,6 @@ class DQNAgent(cart_pole_rl.Agent):
             self.refresh_agent()
         self.replay_buffer = deque(maxlen=self.hyperparameters['replay_buffer_size'])
         self.optimizer = optim.Adam(self.current_model.parameters(), lr=self.hyperparameters['alpha'])
-        self.lr_scheduler = ExponentialLR(self.optimizer, gamma=0.999)
         self.epsilon = self.hyperparameters['initial_epsilon']
     
     def act(self, state, greedily: bool = False):
@@ -133,7 +131,6 @@ class DQNAgent(cart_pole_rl.Agent):
             total_loss.backward()
             self.optimizer.step()
         
-        self.lr_scheduler.step()
 
         if self.steps_count % self.hyperparameters['train_interval'] != 0:
             self.epsilon *= self.hyperparameters['epsilon_decay']
