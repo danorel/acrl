@@ -1,0 +1,23 @@
+# CartPole sweep: every curriculum x seed for both agents.
+# Run: python -m scripts.run_experiments config/cart_pole.yaml
+#
+# Budgets are reduced from the agents' defaults (DQN 5000, Q-learning 50000 episodes) to fit a local machine.
+# Rough wall time with 5 jobs on an M-series Mac (from measured throughput): ~30-40 min for the whole sweep.
+#
+# `agents.<name>` holds hyperparameter overrides; any key of the agent's `hyperparameters` dict is allowed
+# (unknown keys fail). Note: evaluation_interval = training episodes between evaluations = evaluation episodes.
+env: cart_pole
+seeds: [0, 1, 2]
+jobs: 5
+ui:
+  progress: true      # live line per running run: evaluation k/N, reward, curriculum difficulty
+  tensorboard: false  # true: start TensorBoard (http://localhost:6006) with live learning curves
+  render: false       # true: watch evaluation episodes in a game window (runs one at a time, prints every evaluation)
+curricula: all
+agents:
+  dqn:
+    total_episodes: 500
+    evaluation_interval: 10
+  q-learning:
+    total_episodes: 5000
+    evaluation_interval: 50
