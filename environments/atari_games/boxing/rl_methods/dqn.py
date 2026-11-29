@@ -11,7 +11,7 @@ import environments.atari_games.boxing.rl_methods as boxing_rl
 
 agent_name = pathlib.Path(__file__).resolve().stem
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 Transition = namedtuple('Transition', ('state', 'action', 'reward', 'next_state', 'done'))
 
