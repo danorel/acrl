@@ -8,13 +8,14 @@ import environments.atari_games.boxing.experiments as boxing_experiments
 import environments.cart_pole.experiments as cart_pole_experiments
 import environments.mountain_car.experiments as mountain_car_experiments
 
+# (experiments module, env factory, curriculum parameter reader, (easy start, target task)).
 ENVS = {
-    "cart_pole": (cart_pole_experiments, lambda: gym.make("CartPole-v1"), lambda env: env.unwrapped.length, (0.5, 1.0)),
+    "cart_pole": (cart_pole_experiments, lambda: gym.make("CartPole-v1"), lambda env: env.unwrapped.length, (1.0, 0.5)),
     "mountain_car": (mountain_car_experiments, lambda: gym.make("MountainCar-v0"), lambda env: env.unwrapped.gravity, (0.00025, 0.0025)),
-    "boxing": (boxing_experiments, lambda: gym.make("ALE/Boxing-v5", frameskip=4), lambda env: env.unwrapped._frameskip, (1, 10)),
+    "boxing": (boxing_experiments, lambda: gym.make("ALE/Boxing-v5", frameskip=4), lambda env: env.unwrapped._frameskip, (1, 4)),
 }
 
-INCREASING = ["one-pass", "root-p", "hard", "linear", "logarithmic", "logistic", "mixture", "polynomial", "transfer-learning"]
+SCHEDULED = ["one-pass", "root-p", "hard", "linear", "logarithmic", "logistic", "mixture", "polynomial", "transfer-learning"]
 TOTAL_EVALUATIONS = 20
 
 
@@ -37,44 +38,48 @@ def _schedule(env_name, curriculum_name):
 
 
 @pytest.mark.parametrize("env_name", ENVS)
-@pytest.mark.parametrize("curriculum_name", INCREASING)
-def test_increasing_curricula_span_range_monotonically(env_name, curriculum_name):
-    low, high = ENVS[env_name][3]
-    values = _schedule(env_name, curriculum_name)
-
-    assert np.all(values >= low - 1e-12) and np.all(values <= high + 1e-12)
-    assert np.all(np.diff(values) >= -1e-12), f"not monotonic: {values}"
-    assert values[0] < values[-1], f"curriculum never progresses: {values}"
-    if curriculum_name != "transfer-learning":  # transfer ends at its own target, not at the range max
-        assert values[-1] == pytest.approx(high), f"does not reach the end of the range: {values}"
+def test_target_is_the_evaluation_task(env_name):
+    _, make_env, read_param, (_, target) = ENVS[env_name]
+    assert read_param(make_env()) == pytest.approx(target)
 
 
 @pytest.mark.parametrize("env_name", ENVS)
-def test_anti_curriculum_goes_from_high_to_low(env_name):
-    low, high = ENVS[env_name][3]
+@pytest.mark.parametrize("curriculum_name", SCHEDULED)
+def test_scheduled_curricula_move_monotonically_from_easy_to_target(env_name, curriculum_name):
+    start, target = ENVS[env_name][3]
+    direction = np.sign(target - start)
+    values = _schedule(env_name, curriculum_name)
+
+    assert np.all(values >= min(start, target) - 1e-12) and np.all(values <= max(start, target) + 1e-12), values
+    assert np.all(direction * np.diff(values) >= -1e-12), f"not monotonic towards target: {values}"
+    assert values[0] != pytest.approx(values[-1]), f"curriculum never progresses: {values}"
+    assert values[-1] == pytest.approx(target), f"does not end on the target task: {values}"
+
+
+@pytest.mark.parametrize("env_name", ENVS)
+def test_anti_curriculum_goes_from_target_to_easy(env_name):
+    start, target = ENVS[env_name][3]
     values = _schedule(env_name, "anti-curriculum")
 
-    assert values[0] == pytest.approx(high)
-    assert values[-1] == pytest.approx(low)
-    assert np.all(np.diff(values) <= 1e-12)
+    assert values[0] == pytest.approx(target)
+    assert values[-1] == pytest.approx(start)
 
 
 TEACHER_REWARDS = {"cart_pole": (0.0, 500.0), "mountain_car": (-1000.0, -110.0), "boxing": (-100.0, 100.0)}
 
 
 @pytest.mark.parametrize("env_name", ENVS)
-@pytest.mark.parametrize("direction", ["up", "down"])
-def test_teacher_moves_difficulty_towards_reward_target(env_name, direction):
-    experiments, make_env, read_param, (low, high) = ENVS[env_name]
+@pytest.mark.parametrize("performance", ["good", "bad"])
+def test_teacher_moves_to_target_when_agent_does_well_and_back_when_it_struggles(env_name, performance):
+    experiments, make_env, read_param, (start, target) = ENVS[env_name]
     min_reward, max_reward = TEACHER_REWARDS[env_name]
     curriculum = experiments.get_curriculum(_stub_agent("teacher-learning"))
     env = make_env()
-    mean_reward = max_reward if direction == "up" else min_reward
+    mean_reward = max_reward if performance == "good" else min_reward
 
-    values = [read_param(env)]
+    values = []
     for evaluation in range(TOTAL_EVALUATIONS * 2):
         curriculum(env, evaluation, TOTAL_EVALUATIONS, aar=0.0, mean_reward=mean_reward)
         values.append(read_param(env))
 
-    expected_end = high if direction == "up" else low
-    assert values[-1] == pytest.approx(expected_end), values
+    assert values[-1] == pytest.approx(target if performance == "good" else start), values

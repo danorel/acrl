@@ -16,21 +16,22 @@ def get_agent(agent_name, curriculum_name, pretrained: bool = False):
     }
     return agents.get(agent_name, DQNAgent)(curriculum_name, pretrained)
 
-def get_curriculum(agent: Agent, min_length=0.5, max_length=1.0):
+def get_curriculum(agent: Agent, easy_length=1.0, target_length=0.5):
+    """Curricula start at the easy setting and end at the target task that agents are evaluated on (env default)."""
     """Factory function to fetch the appropriate curriculum."""
     total_evaluations = agent.hyperparameters['total_episodes'] // agent.hyperparameters['evaluation_interval']
     curricula = {
         'baseline': None,
-        'teacher-learning': teacher_learning.teacher_student_curriculum(min_length, max_length, min_reward=0.0, max_reward=500.0),
-        'transfer-learning': transfer_learning.transfer_learning_curriculum(min_length, max_length, source_evaluations=total_evaluations // 2, target_evaluations=total_evaluations),
-        'root-p': pre_defined.root_p(min_length, max_length, exponent=2),
-        'one-pass': pre_defined.one_pass(min_length, max_length, total_evaluations),
-        'hard': self_paced.hard(min_length, max_length, milestones=[0.25, 0.5, 0.75]),
-        'linear': self_paced.linear(min_length, max_length),
-        'logarithmic': self_paced.logarithmic(min_length, max_length),
-        'logistic': self_paced.logistic(min_length, max_length),
-        'mixture': self_paced.mixture(min_length, max_length, switch=0.5),
-        'polynomial': self_paced.polynomial(min_length, max_length),
-        'anti-curriculum': anti_curriculum.anti_curriculum_learning(min_length, max_length, total_evaluations)
+        'teacher-learning': teacher_learning.teacher_student_curriculum(easy_length, target_length, min_reward=0.0, max_reward=500.0),
+        'transfer-learning': transfer_learning.transfer_learning_curriculum(easy_length, target_length, source_evaluations=total_evaluations // 2, target_evaluations=total_evaluations),
+        'root-p': pre_defined.root_p(easy_length, target_length, exponent=2),
+        'one-pass': pre_defined.one_pass(easy_length, target_length, total_evaluations),
+        'hard': self_paced.hard(easy_length, target_length, milestones=[0.25, 0.5, 0.75]),
+        'linear': self_paced.linear(easy_length, target_length),
+        'logarithmic': self_paced.logarithmic(easy_length, target_length),
+        'logistic': self_paced.logistic(easy_length, target_length),
+        'mixture': self_paced.mixture(easy_length, target_length, switch=0.5),
+        'polynomial': self_paced.polynomial(easy_length, target_length),
+        'anti-curriculum': anti_curriculum.anti_curriculum_learning(easy_length, target_length, total_evaluations)
     }
     return curricula.get(agent.metadata['curriculum_name'], None)

@@ -12,8 +12,9 @@ def ses(actions_taken, terminal_states):
     return safe_actions / exploration_actions if exploration_actions > 0 else 0
 
 def adjustment_factor(env, episode, total_episodes):
+    # Must match the curriculum range in experiments.get_curriculum.
     min_frame_skip = 1
-    max_frame_skip = 10
+    max_frame_skip = 4
 
     episode_factor = min_frame_skip + (max_frame_skip - min_frame_skip) * (episode / total_episodes)
 
