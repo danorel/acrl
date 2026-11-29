@@ -125,7 +125,7 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
             action, props = agent.act(state, greedily=False)
             next_state, reward, done, truncated, _ = env.step(action)
             shaped_reward = safe_reward_shaping(reward, state, next_state, done, agent.hyperparameters['gamma'])
-            agent.train(state, action, shaped_reward, next_state, done, props['log_prob'])
+            agent.train(state, action, shaped_reward, next_state, done, props['log_prob'], truncated=truncated)
             state = next_state
 
             # Metrics and the teacher curriculum use the raw environment reward (their thresholds are on that scale).

@@ -28,7 +28,7 @@ class _RecordingAgent:
     def act(self, state, greedily=False):
         return 2, {"log_prob": None, "is_exploratory": False}
 
-    def train(self, state, action, reward, next_state, done, log_prob):
+    def train(self, state, action, reward, next_state, done, log_prob, truncated=False):
         self.train_rewards.append(reward)
 
 

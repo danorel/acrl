@@ -50,7 +50,7 @@ class QLearningAgent(mountain_car_rl.Agent):
                 action = np.argmax(self.q_table[get_discrete_state(state)])
         return action, dict(log_prob=None, is_exploratory=is_exploratory)
     
-    def train(self, prev_state, action, reward, next_state, done, log_prob):
+    def train(self, prev_state, action, reward, next_state, done, log_prob, truncated=False):
         self.steps_count += 1
 
         prev_state_idx = get_discrete_state(prev_state)

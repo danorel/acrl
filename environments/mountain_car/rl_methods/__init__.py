@@ -33,7 +33,7 @@ class Agent(abc.ABC):
         pass
 
     @abc.abstractmethod
-    def train(self, prev_state, action, reward, next_state, done, log_prob):
+    def train(self, prev_state, action, reward, next_state, done, log_prob, truncated=False):
         pass
 
     @abc.abstractmethod

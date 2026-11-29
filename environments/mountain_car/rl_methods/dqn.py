@@ -91,7 +91,7 @@ class DQNAgent(mountain_car_rl.Agent):
  
         return action, dict(log_prob=None, is_exploratory=is_exploratory)
 
-    def train(self, prev_state, action, reward, next_state, done, log_prob):
+    def train(self, prev_state, action, reward, next_state, done, log_prob, truncated=False):
         self.steps_count += 1
 
         self.replay_buffer.append(Transition(prev_state, action, reward, next_state, done))

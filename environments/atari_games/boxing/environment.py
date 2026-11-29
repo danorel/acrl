@@ -95,7 +95,7 @@ def train_agent(env, agent: rl_methods.Agent, curriculum, evaluation, total_eval
         while not done and not truncated:
             action, props = agent.act(state)
             next_state, reward, done, truncated, _ = env.step(action)
-            agent.train(state, action, reward, next_state, done, props['log_prob'])
+            agent.train(state, action, reward, next_state, done, props['log_prob'], truncated=truncated)
             state = next_state
 
             total_reward += reward

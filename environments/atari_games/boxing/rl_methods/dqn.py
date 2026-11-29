@@ -116,7 +116,7 @@ class DQNAgent(boxing_rl.Agent):
 
         return action, dict(is_exploratory=is_exploratory, log_prob=None)
 
-    def train(self, prev_state, action, reward, next_state, done, log_prob):
+    def train(self, prev_state, action, reward, next_state, done, log_prob, truncated=False):
         self.steps_count += 1
 
         # FrameStack returns LazyFrames; materialize to a compact uint8 array before storing.
