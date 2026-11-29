@@ -20,8 +20,10 @@ Every curriculum ends on the target task, and agents are always evaluated on the
 
 **Findings.** Whether a curriculum helps depends on the agent and on what the easy tasks teach:
 
-- **CartPole:** no detectable effect. Seed-to-seed variance, especially vanilla DQN's instability, is larger than any
-  curriculum effect at these budgets.
+- **CartPole:** no difference in final return, but DQN likely finds a good policy sooner with a curriculum. All 11
+  curricula reach a return of 200 earlier than the baseline (60–127 vs 143 episodes), and 5 of them solve the task (475)
+  on every seed, against 2 of 3 seeds for the baseline. DQN's instability then erases the head start by the end of
+  training.
 - **MountainCar, Q-learning:** 4 of 11 curricula reach a significantly better final return (up to +29 over the
   baseline), but most learn more slowly on the target task while they train on easier ones.
 - **MountainCar, PPO:** 8 of 11 curricula are significantly **worse**. At gravity ≤ 0.001, the easy first third of the
@@ -68,14 +70,23 @@ baseline, not that the two are equal.
 
 **CartPole** (`config/cart_pole.yaml`: DQN 500 episodes, Q-learning 5000 episodes, 3 seeds):
 
-- No curriculum separates from the baseline at the 95% level, for either agent and either metric.
-- DQN: 10 of 11 curricula have a higher mean final return than the baseline (largest: teacher-learning +158), but the
-  intervals span ±60 to ±360 and the AUC differences are within ±20. Vanilla DQN oscillates strongly between consecutive
-  evaluations (50 to 350 return) for every curriculum, including the baseline, so this run-to-run noise dominates.
-- Q-learning: every curriculum is within ±16 of the baseline in final return. No seed reaches the 475 threshold, and the
-  curves are still rising at 5000 episodes, so the budget is too short to show a curriculum effect.
-- Before concluding that curricula do not help here, the next steps are more seeds (5-10), longer budgets, and a more
-  stable DQN (e.g. Double DQN, lower learning rate).
+- **Final return:** no curriculum separates from the baseline at the 95% level, for either agent. Vanilla DQN oscillates
+  strongly between consecutive evaluations (50 to 350 return) for every curriculum, including the baseline, so where
+  training ends up is mostly noise.
+- **Speed (DQN):** curricula reach good policies sooner. Every curriculum reaches a return of 200 earlier than the
+  baseline: 60–127 training episodes against 143 (transfer-learning 60, root-p 67, teacher-learning 73). Five curricula
+  (linear, logistic, one-pass, teacher-learning, transfer-learning) reach the solved level 475 on all 3 seeds and peak at
+  500, against 2 of 3 seeds and 425 episodes for the baseline (transfer-learning: 240 episodes). None of these
+  differences is significant on its own with 3 seeds. Still, the direction is the same for all 11 curricula; the caveat
+  is that they all share the same three baseline seeds.
+- **Stability (DQN):** one-pass is the only significant CartPole result. Its training rewards vary less than the
+  baseline's (std 20 vs 32 per evaluation block), and its evaluation return jumps least between evaluations (44 vs 56).
+- **Q-learning:** final return is within ±16 of the baseline for every curriculum. No seed reaches 475, and the curves are
+  still rising at 5000 episodes. Curricula make training significantly noisier for 9 of 11 schedules (partly mechanical:
+  a longer pole gives longer, more variable episodes). Logarithmic, polynomial and teacher-learning also peak
+  significantly lower (190–260 vs 355).
+- **Next steps:** more seeds (5–10) to confirm the DQN speed-up, longer Q-learning budgets, and a more stable DQN
+  (e.g. Double DQN, lower learning rate), so that an early lead is not lost to the agent's own instability.
 
 **MountainCar** (`config/mountain_car.yaml`: DQN 200, PPO 250, Q-learning 1500 episodes, 3 seeds):
 
